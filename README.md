@@ -4,6 +4,15 @@ Lokales Dokumentenmanagement für das integrierte Managementsystem im Unternehme
 Planungsumfang: etwa 800 Benutzer, 30 Abteilungen und 1.000 Dokumente.
 Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
+## Release 0.12.1: Typische Industrieprozesse als Demo
+
+Der optionale Demokatalog umfasst 18 Bereiche und 162 Prozesse über alle vier Ebenen,
+einschließlich Produktionsplanung, Teilefertigung, Instandhaltung, Lager, Personal, IT,
+Energie/Umwelt, Controlling, Arbeitsschutz und Dokumentenlenkung. Fertige Flussdiagramme
+ermöglichen den Drilldown. Bestehende Demobestände ergänzt der QMB unter
+**Prozesse → Verwalten → Industrie-Demos ergänzen**; eigene Änderungen, deaktivierte
+Prozesse und die gewählte Demo-Sichtbarkeit bleiben erhalten.
+
 ## Release 0.12.0: Einfach zeichnen und Verknüpfungen suchen
 
 Beschriftete Grundformen für Prozessschritt, Entscheidung, Start und Ende vereinfachen das

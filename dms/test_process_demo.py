@@ -1,3 +1,4 @@
+import json
 from django.core.exceptions import PermissionDenied
 from django.test import TestCase
 from . import tests as fixtures, services as s, processes, process_demo, demo_diagrams, bpmn
@@ -13,16 +14,16 @@ class ProcessDemoTests(TestCase):
         self.assertFalse(process_demo.state()['installed'])
         process_demo.install(self.reviewer)
         rows=s.query('SELECT * FROM ims_processes WHERE demo')
-        self.assertEqual(len(rows),72)
+        self.assertEqual(len(rows),162)
         self.assertEqual({row['level'] for row in rows},{1,2,3,4})
-        self.assertEqual(len(s.query('SELECT * FROM process_bpmn WHERE live_xml IS NOT NULL')),72)
-        self.assertEqual(len(s.query('SELECT * FROM process_bpmn_revisions')),72)
+        self.assertEqual(len(s.query('SELECT * FROM process_bpmn WHERE live_xml IS NOT NULL')),162)
+        self.assertEqual(len(s.query('SELECT * FROM process_bpmn_revisions')),162)
         self.assertEqual(len(s.query('SELECT * FROM process_controls')),2)
         self.assertIn('Automaten fertigen und prüfen',self.client.get('/processes/').context['config']['xml'])
         leaf=next(row for row in rows if row['level']==4)
         self.assertContains(self.client.get(f'/processes/{leaf["id"]}/'),'DEMO')
         process_demo.install(self.reviewer)
-        self.assertEqual(len(s.query('SELECT * FROM ims_processes WHERE demo')),72)
+        self.assertEqual(len(s.query('SELECT * FROM ims_processes WHERE demo')),162)
         self.client.force_login(self.reviewer)
         self.assertEqual(self.client.post('/processes/demo/',{'action':'hide'}).status_code,302)
         self.assertNotContains(self.client.get('/processes/'),'Automaten fertigen und prüfen')
@@ -31,7 +32,7 @@ class ProcessDemoTests(TestCase):
         self.assertEqual(self.client.get(f'/processes/{own}/').status_code,200)
         process_demo.toggle(self.reviewer,True)
         self.assertEqual(self.client.get(f'/processes/{leaf["id"]}/').status_code,200)
-        self.assertEqual(len(s.query('SELECT * FROM ims_processes WHERE demo')),72)
+        self.assertEqual(len(s.query('SELECT * FROM ims_processes WHERE demo')),162)
 
     def test_only_qmb_can_install_or_toggle_and_post_required(self):
         for user in (self.reader,self.author,self.approver):
@@ -39,6 +40,7 @@ class ProcessDemoTests(TestCase):
             with self.assertRaises(PermissionDenied):process_demo.toggle(user,True)
             self.client.force_login(user)
             self.assertEqual(self.client.post('/processes/demo/',{'action':'install'}).status_code,403)
+            self.assertEqual(self.client.post('/processes/demo/',{'action':'extend'}).status_code,403)
         self.client.force_login(self.reviewer)
         self.assertEqual(self.client.get('/processes/demo/').status_code,405)
 
@@ -64,14 +66,14 @@ class ProcessDemoTests(TestCase):
         self.assertIn('Abweichung klären',xml)
         self.client.force_login(self.reviewer)
         self.assertEqual(self.client.post('/processes/demo/',{'action':'diagrams'}).status_code,302)
-        self.assertEqual(len(s.query('SELECT * FROM process_bpmn')),72)
+        self.assertEqual(len(s.query('SELECT * FROM process_bpmn')),162)
 
     def test_upgrade_fills_only_missing_models(self):
         from unittest.mock import patch
         with patch('dms.process_demo.demo_diagrams.ensure'):
             process_demo.install(self.reviewer)
         self.assertEqual(len(s.query('SELECT * FROM process_bpmn')),0)
-        self.assertEqual(demo_diagrams.ensure(self.reviewer),72)
+        self.assertEqual(demo_diagrams.ensure(self.reviewer),162)
         self.assertEqual(demo_diagrams.ensure(self.reviewer),0)
 
     def test_demo_diagram_drilldown_and_hidden_urls(self):
@@ -91,3 +93,64 @@ class ProcessDemoTests(TestCase):
                 self.assertIn('IMS-PROCESS-ID:'+str(target['id']),response.context['config']['xml'])
         process_demo.toggle(self.reviewer,False)
         self.assertEqual(self.client.get(f'/processes/{root["id"]}/bpmn/').status_code,404)
+
+    def test_industrial_extension_preserves_old_data_hidden_state_and_deactivation(self):
+        from unittest.mock import patch
+        self.enable_runtime_role()
+        with patch.object(process_demo,'BRANCHES',process_demo.BRANCHES[:8]):
+            self.assertEqual(process_demo.install(self.reviewer),72)
+        self.assertFalse(process_demo.state()['industrial'])
+        self.assertEqual(self.client.get('/processes/').context['config']['xml'].count('<bpmn:sequenceFlow '),5)
+        root=s.query("SELECT * FROM ims_processes WHERE code='DEMO-SIE-01'")[0]
+        custom=dict(json.loads(root['draft']),title='Individuell bearbeiteter Vertrieb')
+        processes.save(self.reviewer,root['id'],None,root['code'],custom,False,True,'')
+        version=s.query('SELECT edit_version FROM process_bpmn WHERE process_id=%s',[root['id']])[0]['edit_version']
+        bpmn.save(self.reviewer,root['id'],bpmn.EMPTY.replace('name="Start"','name="Eigener Entwurf"'),version,False)
+        support=s.query("SELECT * FROM ims_processes WHERE code='DEMO-SIE-08'")[0]
+        processes.save(self.reviewer,support['id'],None,support['code'],json.loads(support['draft']),False,False,'')
+        process_demo.toggle(self.reviewer,False)
+        before=s.query('SELECT * FROM ims_processes ORDER BY id')
+        models=s.query('SELECT * FROM process_bpmn ORDER BY process_id')
+        self.assertEqual(process_demo.install(self.reviewer,show=False),90)
+        self.assertFalse(process_demo.state()['visible'])
+        self.assertEqual(s.query('SELECT * FROM ims_processes WHERE id=ANY(%s::bigint[]) ORDER BY id',[[row['id'] for row in before]]),before)
+        self.assertEqual(s.query('SELECT * FROM process_bpmn WHERE process_id=ANY(%s::bigint[]) ORDER BY process_id',[[row['process_id'] for row in models]]),models)
+        self.assertEqual(process_demo.install(self.reviewer,show=False),0)
+        self.assertEqual(len(s.query('SELECT * FROM process_controls')),2)
+        self.assertEqual(len(s.query('SELECT * FROM ims_processes WHERE demo')),162)
+        self.assertEqual(len(s.query('SELECT * FROM process_bpmn WHERE live_xml IS NOT NULL')),162)
+        self.client.force_login(self.reviewer)
+        response=self.client.post('/processes/demo/',{'action':'extend'})
+        self.assertEqual(response.status_code,302)
+        self.assertFalse(process_demo.state()['visible'])
+
+    def test_real_code_collision_is_reserved_and_does_not_block_other_branches(self):
+        self.enable_runtime_role()
+        real=processes.save(self.reviewer,None,None,'demo-sie-09',dict(title='Eigener reservierter Prozess',description='Real',owner_id=s.actor(self.author)),True,True,'')
+        before=s.query('SELECT * FROM ims_processes WHERE id=%s',[real])
+        self.assertEqual(process_demo.install(self.reviewer),153)
+        self.assertEqual(s.query('SELECT * FROM ims_processes WHERE id=%s',[real]),before)
+        self.assertFalse(s.query("SELECT 1 FROM ims_processes WHERE code LIKE 'DEMO-SIE-09-%%'"))
+        self.assertTrue(s.query("SELECT 1 FROM ims_processes WHERE code='DEMO-SIE-10' AND demo"))
+        self.assertEqual(process_demo.install(self.reviewer),0)
+
+    def test_industrial_catalogue_and_compact_demo_chain(self):
+        from xml.etree import ElementTree as ET
+        process_demo.install(self.reviewer)
+        rows=s.query('SELECT * FROM ims_processes WHERE demo')
+        roots=[row for row in rows if row['parent_id'] is None]
+        self.assertEqual(len(roots),18)
+        titles={json.loads(row['live'])['title'] for row in roots}
+        self.assertTrue({'Produktion planen und steuern','Bauteile und Baugruppen fertigen','Anlagen instand halten','IT und Informationssicherheit betreiben','Energie und Umwelt im Betrieb steuern'}.issubset(titles))
+        xml=self.client.get('/processes/').context['config']['xml']
+        tree=ET.fromstring(xml)
+        flows=tree.findall('.//{'+bpmn.BPMN+'}sequenceFlow')
+        self.assertEqual(len(flows),7)
+        by_code={row['code']:str(row['id']) for row in roots}
+        self.assertTrue(any(edge.get('sourceRef')=='Process_'+by_code['DEMO-SIE-09'] and edge.get('targetRef')=='Process_'+by_code['DEMO-SIE-03'] for edge in flows))
+        shapes=tree.findall('.//{http://www.omg.org/spec/DD/20100524/DC}Bounds')
+        self.assertLessEqual(max(float(shape.get('x'))+float(shape.get('width')) for shape in shapes),1120)
+        for node in roots:
+            diagram=self.client.get(f'/processes/{node["id"]}/')
+            self.assertEqual(diagram.status_code,200)
+            self.assertIn('IMS-PROCESS-ID:',diagram.context['config']['xml'])

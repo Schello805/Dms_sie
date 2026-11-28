@@ -49,8 +49,9 @@ def diagram(request,target=None):
     search=request.GET.get('q','').strip()[:200] if not current else ''
     children=[node for node in nodes if node['parent_id']==target] if not search else [node for node in nodes if node['search_match']]
     if search:children=[node for node in processes.nodes(manager,None,search) if node['search_match']]
+    demo_state=process_demo.state()
     navigation=not xml and not edit
-    if navigation:xml=process_map.build(children) if children else ''
+    if navigation:xml=process_map.build(children,industrial=demo_state['industrial']) if children else ''
     document_ids=None if edit else set(re.findall(r'IMS-DOCUMENT-ID:(\d+)',xml or ''))
     document_ids=[int(identifier) for identifier in document_ids if len(identifier)<=19 and 0<int(identifier)<=9223372036854775807] if document_ids is not None else None
     uid=s.actor(request.user) if request.user.is_authenticated else None
@@ -66,7 +67,7 @@ def diagram(request,target=None):
         linked_documents=s.query('''SELECT d.number,v.title,l.kind_slug,l.number_slug FROM documents d JOIN document_versions v ON v.id=current_release(d.id) JOIN document_links l ON l.document_id=d.id WHERE d.id=ANY(%s::bigint[]) AND ((NOT d.login_required) OR can_read_version(%s,v.id)) ORDER BY d.number''',[current['data'].get('documents',[]),uid])
         references=s.query('SELECT s.name,s.edition,r.reference,r.label FROM standard_references r JOIN standards s ON s.id=r.standard_id WHERE r.id=ANY(%s::bigint[]) ORDER BY s.name,r.reference',[current['data'].get('references',[])])
     config={'xml':xml or (bpmn.EMPTY if edit else ''),'edit':edit,'expected':model['edit_version'] if model else 0,'processes':choices,'documents':document_choices,'url':reverse('process_bpmn',args=[target]) if target else request.path,'code':current['code'] if current else 'Prozesslandkarte','parent_url':reverse('process_detail',args=[current['parent_id']]) if current and current['parent_id'] else reverse('processes'),'navigation':navigation,'stateKey':str(target or 'map')}
-    return render(request,'dms/bpmn.html',{'owner':owner,'search':search,'demo_state':process_demo.state(),'documents':linked_documents,'references':references,'crumbs':crumbs,'current':current,'manager':manager,'edit':edit,'config':config,'history':history,'has_draft':bool(model and model['draft_xml']!=model['live_xml']),'revision':model['revision'] if model else 0})
+    return render(request,'dms/bpmn.html',{'owner':owner,'search':search,'demo_state':demo_state,'documents':linked_documents,'references':references,'crumbs':crumbs,'current':current,'manager':manager,'edit':edit,'config':config,'history':history,'has_draft':bool(model and model['draft_xml']!=model['live_xml']),'revision':model['revision'] if model else 0})
 
 
 @require_safe

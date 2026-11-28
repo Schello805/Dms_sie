@@ -67,6 +67,10 @@ def demo(request):
         return HttpResponseNotAllowed(['POST'])
     try:
         if request.POST.get('action')=='install':process_demo.install(request.user)
+        elif request.POST.get('action')=='extend':
+            count=process_demo.install(request.user,show=False)
+            messages.success(request,f'{count} neue Industrie-Demoprozesse ergänzt. Vorhandene Inhalte und die Sichtbarkeit bleiben erhalten.')
+            return redirect('processes')
         elif request.POST.get('action')=='diagrams':
             count=demo_diagrams.ensure(request.user)
             messages.success(request,f'{count} fehlende Demo-Flussdiagramme ergänzt. Vorhandene Diagramme bleiben unverändert.')
