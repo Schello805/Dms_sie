@@ -154,3 +154,9 @@ class ProcessDemoTests(TestCase):
             diagram=self.client.get(f'/processes/{node["id"]}/')
             self.assertEqual(diagram.status_code,200)
             self.assertIn('IMS-PROCESS-ID:',diagram.context['config']['xml'])
+            if node['code'] in demo_diagrams.ALTERNATIVES:
+                model=ET.fromstring(diagram.context['config']['xml'])
+                self.assertEqual(len(model.findall('.//{'+bpmn.BPMN+'}exclusiveGateway')),1)
+                self.assertEqual(len(model.findall('.//{'+bpmn.BPMN+'}sequenceFlow')),5)
+                names={edge.get('name') for edge in model.findall('.//{'+bpmn.BPMN+'}sequenceFlow')}
+                self.assertTrue(set(demo_diagrams.ALTERNATIVES[node['code']][1:]).issubset(names))
