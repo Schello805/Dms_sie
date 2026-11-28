@@ -34,7 +34,16 @@ def open_tools(page):
  if page.locator('.flow-edit-menu').get_attribute('open') is None:page.locator('.flow-edit-menu>summary').click()
 
 def assert_aligned(page,selectors):
- boxes=[page.locator(selector).bounding_box() for selector in selectors]
+ # A sidebar can appear before the shared stylesheet has finished loading.
+ # Measure all boxes in one frame, rather than mixing pre- and post-style geometry.
+ page.wait_for_load_state('load')
+ page.wait_for_function('''selectors => {
+  const boxes=selectors.map(selector=>document.querySelector(selector)?.getBoundingClientRect());
+  return boxes.every(box=>box&&box.width>0&&box.height>0) &&
+   Math.max(...boxes.map(box=>box.y))-Math.min(...boxes.map(box=>box.y))<=1 &&
+   Math.max(...boxes.map(box=>box.height))-Math.min(...boxes.map(box=>box.height))<=1;
+ }''',arg=selectors,timeout=5000)
+ boxes=page.evaluate('selectors=>selectors.map(selector=>{const b=document.querySelector(selector)?.getBoundingClientRect();return b?{y:b.y,height:b.height}:null})',selectors)
  assert all(boxes),f'Missing visible controls: {selectors}'
  assert max(b['y'] for b in boxes)-min(b['y'] for b in boxes)<=1,f'Controls are vertically offset: {boxes}'
  assert max(b['height'] for b in boxes)-min(b['height'] for b in boxes)<=1,f'Control heights differ: {boxes}'
