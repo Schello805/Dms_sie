@@ -272,7 +272,7 @@ with sync_playwright() as p:
    assert_workspace(qmb)
    qmb.screenshot(path=str(artifacts/(device+'-bpmn-editor.png')),full_page=True)
    reader.goto(base+f'/processes/{parent}/bpmn/')
-   expect(reader.locator('#bpmn-status')).to_have_text('Schritte anklicken · Zum Verschieben ziehen · + / − zum Zoomen')
+   expect(reader.locator('#bpmn-status')).to_have_text('Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht')
    expect(reader.get_by_role('button',name='Veröffentlichen',exact=True)).to_have_count(0)
    reader.locator('.bpmn-export-menu summary').click()
    with reader.expect_download() as svg_export:
@@ -301,7 +301,7 @@ with sync_playwright() as p:
    reader.locator('#flow-find-results').get_by_role('button',name='CI Aufgabe '+device,exact=True).click()
    expect(reader.locator('#flow-step-title')).to_have_text('CI Aufgabe '+device)
    reader.locator('#flow-find').fill('')
-   expect(reader.locator('#bpmn-status')).to_have_text('Schritte anklicken · Zum Verschieben ziehen · + / − zum Zoomen')
+   expect(reader.locator('#bpmn-status')).to_have_text('Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht')
    reader.get_by_role('button',name='Schrittdetails schließen',exact=True).click()
    reader.get_by_role('button',name='Gesamtansicht',exact=True).click()
    reader.locator('[data-element-id="StartEvent_IMS"] .djs-hit-all').click()
@@ -355,7 +355,7 @@ with sync_playwright() as p:
      ipad_context=ipad_browser.new_context(viewport={'width':1280,'height':800},is_mobile=True,has_touch=True)
      try:
       ipad=ipad_context.new_page();ipad.goto(base+'/processes/')
-      expect(ipad.locator('#bpmn-status')).to_have_text('Schritte anklicken · Zum Verschieben ziehen · + / − zum Zoomen')
+      expect(ipad.locator('#bpmn-status')).to_have_text('Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht')
       assert_workspace(ipad);assert_fitted(ipad)
       ipad.screenshot(path=str(artifacts/(engine+'-ipad-landscape-map.png')))
       ipad.set_viewport_size({'width':1180,'height':680})
@@ -370,7 +370,7 @@ with sync_playwright() as p:
       assert key,'No persisted diagram camera'
       ipad.evaluate('(key)=>sessionStorage.setItem(key,JSON.stringify({mode:"manual",x:100000,y:100000,zoom:.05}))',key)
       ipad.goto(base+'/processes/')
-      expect(ipad.locator('#bpmn-status')).to_have_text('Schritte anklicken · Zum Verschieben ziehen · + / − zum Zoomen')
+      expect(ipad.locator('#bpmn-status')).to_have_text('Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht')
       assert_fitted(ipad)
       ipad.get_by_role('button',name='Zoom auf 100 Prozent',exact=True).click()
       expect(ipad.locator('#bpmn-actual')).to_have_text('100 %')
@@ -411,18 +411,18 @@ with sync_playwright() as p:
    qmb.get_by_role('button',name='Gesamtansicht',exact=True).click()
    demo_link.click()
    qmb.get_by_role('link',name='Unterprozess öffnen',exact=True).click()
-   expect(qmb.locator('#bpmn-status')).to_have_text('Schritte anklicken · Zum Verschieben ziehen · + / − zum Zoomen')
+   expect(qmb.locator('#bpmn-status')).to_have_text('Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht')
    demo_url=qmb.url
    assert re.search(r'/processes/\d+/$',demo_url)
    qmb.screenshot(path=str(artifacts/(device+'-process-demo.png')),full_page=True)
    reader.goto(demo_url)
-   expect(reader.locator('#bpmn-status')).to_have_text('Schritte anklicken · Zum Verschieben ziehen · + / − zum Zoomen')
+   expect(reader.locator('#bpmn-status')).to_have_text('Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht')
    expect(reader.locator('.djs-connection')).to_have_count(3)
    reader.screenshot(path=str(artifacts/(device+'-demo-root-flow.png')),full_page=True)
    for depth in range(3):
     reader.locator('[data-element-id="Step_1"] .djs-hit-all').click()
     reader.get_by_role('link',name='Unterprozess öffnen',exact=True).click()
-    expect(reader.locator('#bpmn-status')).to_have_text('Schritte anklicken · Zum Verschieben ziehen · + / − zum Zoomen')
+    expect(reader.locator('#bpmn-status')).to_have_text('Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht')
     expect(reader.locator('.process-breadcrumb [aria-current=page]')).to_have_count(1)
    expect(reader.locator('[data-element-id="Decision"]')).to_have_count(1)
    expect(reader.locator('.djs-connection')).to_have_count(7)
@@ -432,7 +432,7 @@ with sync_playwright() as p:
     phone_context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
     try:
      phone=phone_context.new_page();phone.goto(reader.url)
-     expect(phone.locator('#bpmn-status')).to_have_text('Schritte anklicken · Zum Verschieben ziehen · + / − zum Zoomen')
+     expect(phone.locator('#bpmn-status')).to_have_text('Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht')
      assert phone.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),'Phone page overflow'
      assert_workspace(phone)
      phone.get_by_role('button',name='Vollbild',exact=True).click()

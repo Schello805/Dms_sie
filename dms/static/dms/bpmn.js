@@ -363,7 +363,7 @@
     if (!config.xml) {status('Noch keine Prozesse oder veröffentlichten Diagramme vorhanden.'); return;}
     const result = await editor.importXML(config.xml);
     ready = true; naturalView(); annotate(); dirty = false;restore();restoring=false;
-    status(result.warnings.length ? 'Diagramm geladen mit Hinweisen: ' + result.warnings.map(w => w.message).join('; ') : config.edit ? 'Editor bereit. Änderungen werden nicht automatisch gespeichert.' : 'Schritte anklicken · Zum Verschieben ziehen · + / − zum Zoomen');
+    status(result.warnings.length ? 'Diagramm geladen mit Hinweisen: ' + result.warnings.map(w => w.message).join('; ') : config.edit ? 'Editor bereit. Änderungen werden nicht automatisch gespeichert.' : 'Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht');
     byId('bpmn-canvas').dispatchEvent(new CustomEvent('bpmn-ready'));
   });
 })();
