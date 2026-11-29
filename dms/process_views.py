@@ -70,8 +70,7 @@ def demo(request):
             process_demo.install(request.user)
             company_processes.ensure(request.user)
         elif request.POST.get('action')=='company':
-            company_processes.ensure(request.user)
-            process_demo.toggle(request.user,True)
+            company_processes.open_structure(request.user)
             messages.success(request,'Unternehmensstruktur als Zeichenstand geöffnet. Vorhandene Lesefassung bleibt bis zur Veröffentlichung erhalten.')
             from django.urls import reverse
             return redirect(reverse('processes')+'?edit=1&structure=company')

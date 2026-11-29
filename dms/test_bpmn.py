@@ -289,3 +289,20 @@ class BpmnTests(TestCase):
         self.assertEqual(self.client.get(f'/processes/{company}/').status_code,404)
         for user in (self.reader,self.author,self.approver):
             with self.assertRaises(PermissionDenied):company_processes.ensure(user)
+
+    def test_structure_switch_retains_automatic_reader_and_unsaved_draft(self):
+        from . import company_processes
+        self.enable_runtime_role()
+        process_demo.install(self.reviewer)
+        previous=self.client.get('/processes/').context['config']['xml']
+        draft=bpmn.EMPTY.replace('name="Start"','name="Mein bisheriger Arbeitsstand"')
+        bpmn.save(self.reviewer,None,draft,0,False)
+        company_processes.open_structure(self.reviewer)
+        model=s.query('SELECT * FROM process_bpmn WHERE process_id IS NULL')[0]
+        self.assertEqual(model['draft_xml'],draft)
+        self.assertEqual(model['live_xml'],previous)
+        self.assertNotIn('Betrieb der Firma',self.client.get('/processes/').context['config']['xml'])
+        self.client.force_login(self.reviewer)
+        loaded=self.client.get('/processes/?edit=1&structure=company')
+        self.assertIn('Betrieb der Firma',loaded.context['config']['xml'])
+        self.assertEqual(loaded.context['config']['expected'],model['edit_version'])

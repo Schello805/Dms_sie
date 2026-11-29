@@ -83,3 +83,22 @@ def ensure(user):
             xml=demo_diagrams.build(dict(id=identifier,code=code,title=title),[dict(id=child['id'],title=child['data']['title']) for child in children])
         bpmn.save(user,identifier,xml,0,True,'Zusammenhängendes Beispielmodell; fachlich zu prüfen.')
     return company
+
+
+@transaction.atomic
+def open_structure(user):
+    """Freeze the existing automatic reader view and retain any unpublished drawing."""
+    from . import process_demo
+    require_qmb(user)
+    s.query("SELECT pg_advisory_xact_lock(hashtext('ims-company-processes'))")
+    rows=s.query('SELECT * FROM process_bpmn WHERE process_id IS NULL')
+    model=rows[0] if rows else None
+    if model is None or model['live_xml'] is None:
+        public_nodes=processes.nodes(False)
+        previous=overview(public_nodes) if process_demo.state()['company'] else process_map.build([node for node in public_nodes if node['parent_id'] is None],industrial=process_demo.state()['industrial'])
+        version=bpmn.save(user,None,previous,model['edit_version'] if model else 0,True,'Bisherige automatische Lesefassung vor Strukturwechsel gesichert.')
+        if model and model['draft_xml']!=previous:
+            bpmn.save(user,None,model['draft_xml'],version,False,'Vorhandenen unveröffentlichten Zeichenstand erhalten.')
+    company=ensure(user)
+    process_demo.toggle(user,True)
+    return company
