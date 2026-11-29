@@ -41,11 +41,11 @@ def place_shape(page,shape,drag=False):
   page.mouse.down()
   page.mouse.move(target['x']+450,target['y']+200,steps=20)
   page.mouse.up()
-  # diagram-js 18.31.0 traps the next canvas click for 400 ms after a drag.
-  page.wait_for_timeout(450)
  else:
   button.click()
   page.locator('#bpmn-canvas').click(position={'x':450,'y':200})
+ # diagram-js 18.31.0 guards canvas clicks for 400 ms after placing an element.
+ page.wait_for_timeout(450)
 
 def assert_aligned(page,selectors):
  # A sidebar can appear before the shared stylesheet has finished loading.
