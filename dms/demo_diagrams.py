@@ -86,7 +86,7 @@ def build(node, children):
         shape('task','Prepare','Auftrag und freigegebene Vorgaben prüfen',160,130)
         shape('task','Work',node['title'],410,130)
         shape('exclusiveGateway','Decision','Ergebnis in Ordnung?',660,150,50,50)
-        shape('task','Rework','Abweichung klären und korrigieren',410,340)
+        shape('task','Rework','Abweichung klären und korrigieren',410,460)
         shape('task','Record','Ergebnis dokumentieren und übergeben',800,130)
         shape('endEvent','End','Abgeschlossen',1050,157,36,36)
         flow('Flow_Prepare','Start','Prepare')
@@ -94,33 +94,42 @@ def build(node, children):
         flow('Flow_Check','Work','Decision')
         flow('Flow_Yes','Decision','Record','Ja')
         flow('Flow_End','Record','End')
-        flow('Flow_No','Decision','Rework','Nein',[(685,200),(685,385),(590,385)])
-        flow('Flow_Retry','Rework','Work','Erneut prüfen',[(500,340),(500,220)])
+        flow('Flow_No','Decision','Rework','Nein',[(685,200),(685,505),(590,505)])
+        flow('Flow_Retry','Rework','Work','Erneut prüfen',[(500,460),(500,220)])
     # Rotate the editorial left-to-right recipe into a vertical flow while retaining
     # upright task rectangles and genuine diamond gateways. Endpoint docking is adjusted.
     visuals=plane.findall('{'+bpmn.DI+'}BPMNShape')
     new_bounds={}
     for visual in visuals:
         box=visual.find('{'+NS['dc']+'}Bounds');x,y,w,h=[float(box.get(k)) for k in ('x','y','width','height')]
-        nx,ny=y+h/2-w/2,x+w/2-h/2
+        nx,ny=y+h/2-w/2,(x+w/2)*.75-h/2
         box.set('x',str(nx+100));box.set('y',str(ny));new_bounds[visual.get('bpmnElement')]=(nx+100,ny,w,h)
         label=visual.find('{'+bpmn.DI+'}BPMNLabel')
-        if label is not None:
-            lb=label.find('{'+NS['dc']+'}Bounds');lb.set('x',str(nx+w+112));lb.set('y',str(ny));
+        if label is None and visual.get('bpmnElement') in ('Start','End'):
+            label=child(visual,'bpmndi:BPMNLabel')
+            child(label,'dc:Bounds',dict(x=str(nx+100+w+10),y=str(ny-2),width='110',height='40'))
+        elif label is not None:
+            lb=label.find('{'+NS['dc']+'}Bounds');lb.set('x',str(nx-60));lb.set('y',str(ny+5));
     flow_by_id={item.get('id'):item for item in process.findall('{'+bpmn.BPMN+'}sequenceFlow')}
     for edge in plane.findall('{'+bpmn.DI+'}BPMNEdge'):
         waypoints=edge.findall('{'+NS['di']+'}waypoint')
         for point in waypoints:
-            x,y=float(point.get('x')),float(point.get('y'));point.set('x',str(y+100));point.set('y',str(x))
+            x,y=float(point.get('x')),float(point.get('y'));point.set('x',str(y+100));point.set('y',str(x*.75))
         flow_item=flow_by_id[edge.get('bpmnElement')]
         for point,key in [(waypoints[0],'sourceRef'),(waypoints[-1],'targetRef')]:
             identifier=flow_item.get(key);ox,oy,ow,oh=bounds[identifier];nx,ny,w,h=new_bounds[identifier]
             # Map the old side point's normalized coordinates onto the new rectangle.
-            oldx=float(point.get('y'));oldy=float(point.get('x'))-100
+            oldx=float(point.get('y'))/.75;oldy=float(point.get('x'))-100
             point.set('x',str(nx+(oldy-oy)/oh*w));point.set('y',str(ny+(oldx-ox)/ow*h))
         label=edge.find('{'+bpmn.DI+'}BPMNLabel')
         if label is not None:
-            lb=label.find('{'+NS['dc']+'}Bounds');x,y=float(lb.get('x')),float(lb.get('y'));lb.set('x',str(y+100));lb.set('y',str(x))
+            lb=label.find('{'+NS['dc']+'}Bounds')
+            points=[(float(point.get('x')),float(point.get('y'))) for point in waypoints]
+            (px,py),(qx,qy)=max(zip(points,points[1:]),key=lambda pair:abs(pair[1][0]-pair[0][0])+abs(pair[1][1]-pair[0][1]))
+            width,height=float(lb.get('width')),float(lb.get('height'))
+            if abs(qy-py)>abs(qx-px):lx,ly=(px+qx)/2+10,(py+qy)/2-height/2
+            else:lx,ly=(px+qx)/2-width/2,(py+qy)/2-height-4
+            lb.set('x',str(lx));lb.set('y',str(ly))
     return ET.tostring(definitions,encoding='unicode',xml_declaration=True)
 
 
