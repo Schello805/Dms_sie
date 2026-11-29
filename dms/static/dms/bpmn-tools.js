@@ -49,7 +49,7 @@
    if(component.length===1){result.push({shape,x:60,y:60+loose++*150});continue;}
    const layers=new Map();for(const item of component){const r=rank.get(item.id);if(!layers.has(r))layers.set(r,[]);layers.get(r).push(item);}
    const width=Math.max(...[...layers.values()].map(layer=>layer.reduce((sum,item)=>sum+Math.max(220,item.width)+60,0)));
-   let y=60;for(const [r,layer] of [...layers].sort((a,b)=>a[0]-b[0])){let x=column;for(const item of layer){const cell=Math.max(220,item.width);result.push({shape:item,x:x+(cell-item.width)/2,y});x+=cell+60;}y+=Math.max(80,...layer.map(item=>item.height))+90;}
+   let y=60;for(const [r,layer] of [...layers].sort((a,b)=>a[0]-b[0])){let x=column+(width-layer.reduce((sum,item)=>sum+Math.max(220,item.width)+60,0))/2;for(const item of layer){const cell=Math.max(220,item.width);result.push({shape:item,x:x+(cell-item.width)/2,y});x+=cell+60;}y+=Math.max(80,...layer.map(item=>item.height))+90;}
    column+=width+80;
   }
   return result;

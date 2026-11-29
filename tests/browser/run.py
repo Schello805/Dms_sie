@@ -251,6 +251,11 @@ with sync_playwright() as p:
    start_box=qmb.locator('[data-element-id="StartEvent_IMS"] .djs-hit-all').bounding_box()
    task_box=qmb.locator('.djs-shape[data-element-id^="Activity_"] .djs-hit-all').bounding_box()
    assert start_box['y']+start_box['height']<task_box['y'],'Vertical flow did not place successor below start'
+   qmb.get_by_role('button',name='Rückgängig',exact=True).click()
+   expect(qmb.get_by_role('button',name='Wiederholen',exact=True)).to_be_enabled()
+   qmb.get_by_role('button',name='Wiederholen',exact=True).click()
+   task_box=qmb.locator('.djs-shape[data-element-id^="Activity_"] .djs-hit-all').bounding_box()
+   assert task_box['y']>start_box['y']+start_box['height'],'Redo did not restore vertical layout'
    qmb.get_by_role('button',name='Arbeitsstand speichern',exact=True).click()
    expect(qmb.locator('#bpmn-status')).to_have_text('Arbeitsstand gespeichert.')
    qmb.locator('.bpmn-export-menu summary').click()
@@ -389,11 +394,16 @@ with sync_playwright() as p:
     expect(qmb.locator('.flow-stencils')).to_be_visible()
     expect(qmb.locator('[data-flow-shape="bpmn:ExclusiveGateway"]')).to_be_enabled()
     shape=qmb.locator('.djs-shape .djs-hit-all').first
+    shape_id=shape.evaluate("el=>el.closest('.djs-element').dataset.elementId")
+    coordinates='''id=>{const root=new DOMParser().parseFromString(JSON.parse(document.querySelector('#bpmn-config').textContent).xml,'text/xml');const shape=[...root.getElementsByTagNameNS('*','BPMNShape')].find(el=>el.getAttribute('bpmnElement')===id);const bounds=shape.getElementsByTagNameNS('*','Bounds')[0];return ['x','y'].map(key=>Number(bounds.getAttribute(key)));}'''
+    original=qmb.evaluate(coordinates,shape_id)
     box=shape.bounding_box();qmb.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2)
     qmb.mouse.down();qmb.mouse.move(box['x']+box['width']/2+45,box['y']+box['height']/2+35,steps=12);qmb.mouse.up()
     qmb.get_by_role('button',name='Arbeitsstand speichern',exact=True).click()
     expect(qmb.locator('#bpmn-status')).to_have_text('Arbeitsstand gespeichert.')
-    qmb.reload();expect(qmb.locator('.flow-stencils')).to_be_visible()
+    qmb.reload();expect(qmb.locator('[data-flow-shape="bpmn:Task"]')).to_be_enabled()
+    saved=qmb.evaluate(coordinates,shape_id)
+    assert abs(saved[0]-original[0])>10 or abs(saved[1]-original[1])>10,'Landscape movement was not saved'
     qmb.screenshot(path=str(artifacts/'desktop-landscape-editor.png'))
     qmb.get_by_role('link',name='Lesefassung',exact=True).first.click()
    demo_link=qmb.get_by_role('button',name=re.compile('Automaten fertigen und prüfen'))
