@@ -205,3 +205,13 @@ class BpmnTests(TestCase):
         document=response.context['uploaded_document']['id']
         self.assertIsNone(s.query('SELECT current_release(%s) AS id',[document])[0]['id'])
         self.assertEqual(s.query('SELECT status FROM document_versions WHERE document_id=%s',[document])[0]['status'],'DRAFT')
+
+    def test_publication_takes_document_lifecycle_share_lock(self):
+        fixtures.WorkflowTests.publish(self)
+        process=self.root()
+        document=s.get_version(self.author,self.vid)[1]['document_id']
+        xml=bpmn.EMPTY.replace('name="Start"/>',f'name="Start"><bpmn:documentation>IMS-DOCUMENT-ID:{document}</bpmn:documentation></bpmn:startEvent>')
+        query="SELECT 1 FROM pg_locks WHERE locktype='advisory' AND pid=pg_backend_pid() AND classid=0 AND objid=%s AND objsubid=1 AND mode='ShareLock' AND granted"
+        self.assertEqual(s.query(query,[document]),[])
+        self.assertEqual(bpmn.save(self.reviewer,process,xml,0,True),1)
+        self.assertTrue(s.query(query,[document]))
