@@ -74,12 +74,21 @@
     byId('flow-link-cancel').addEventListener('click',close);
     byId('flow-link-remove').addEventListener('click',() => apply(''));
     dialog.addEventListener('close',() => {picker = null;});
-    for (const button of shell.querySelectorAll('[data-flow-shape]')) button.addEventListener('click',event => {
-      if (!ready || busy) return;
-      const shape = editor.get('elementFactory').createShape({type:button.dataset.flowShape});
-      editor.get('create').start(event,shape);
-      status('Auf die Zeichenfläche klicken, um das Element zu platzieren. Esc bricht ab.');
-    });
+    for (const button of shell.querySelectorAll('[data-flow-shape]')) {
+      // Use the same native dragstart -> create service as the BPMN palette.
+      // The modeler owns the preview, snapping, drop validation and undo command.
+      button.draggable = true;
+      button.title = 'Auf die Zeichenfläche ziehen oder anklicken und anschließend platzieren';
+      button.addEventListener('mousedown',event => event.stopPropagation());
+      const start = event => {
+        if (!ready || busy) {event.preventDefault();return;}
+        const shape = editor.get('elementFactory').createShape({type:button.dataset.flowShape});
+        editor.get('create').start(event,shape);
+        status('Auf der Zeichenfläche ablegen oder zum Platzieren klicken. Esc bricht ab.');
+      };
+      button.addEventListener('dragstart',start);
+      button.addEventListener('click',start);
+    }
     byId('flow-connect').addEventListener('click',() => {
       if (!ready || busy) return;
       editor.get('globalConnect').toggle();status('Ausgangsschritt und anschließend Ziel anklicken. Esc bricht ab.');

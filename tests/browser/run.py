@@ -33,6 +33,18 @@ def assert_workspace(page):
 def open_tools(page):
  if page.locator('.flow-edit-menu').get_attribute('open') is None:page.locator('.flow-edit-menu>summary').click()
 
+def place_shape(page,shape,drag=False):
+ button=page.locator('[data-flow-shape="'+shape+'"]')
+ if drag:
+  source=button.bounding_box();target=page.locator('#bpmn-canvas').bounding_box()
+  page.mouse.move(source['x']+source['width']/2,source['y']+source['height']/2)
+  page.mouse.down()
+  page.mouse.move(target['x']+450,target['y']+200,steps=20)
+  page.mouse.up()
+ else:
+  button.click()
+  page.locator('#bpmn-canvas').click(position={'x':450,'y':200})
+
 def assert_aligned(page,selectors):
  # A sidebar can appear before the shared stylesheet has finished loading.
  # Measure all boxes in one frame, rather than mixing pre- and post-style geometry.
@@ -119,16 +131,16 @@ with sync_playwright() as p:
    expect(qmb.locator('#flow-process-current')).to_have_text(linked_process)
    for shape in ('bpmn:ExclusiveGateway','bpmn:StartEvent','bpmn:EndEvent'):
     shapes=qmb.locator('.djs-shape:not(.djs-label)');before_count=shapes.count()
-    qmb.locator('[data-flow-shape="'+shape+'"]').click()
-    qmb.locator('#bpmn-canvas').click(position={'x':450,'y':200})
+    place_shape(qmb,shape,drag=device=='desktop')
     qmb.keyboard.press('Escape')
     expect(shapes).to_have_count(before_count+1)
     qmb.get_by_role('button',name='Rückgängig',exact=True).click()
     expect(shapes).to_have_count(before_count)
-   qmb.locator('[data-flow-shape="bpmn:Task"]').click()
-   qmb.locator('#bpmn-canvas').click(position={'x':450,'y':200})
+   place_shape(qmb,'bpmn:Task',drag=device=='desktop')
    expect(qmb.locator('.djs-shape[data-element-id^="Activity_"]')).to_have_count(1)
    qmb.keyboard.press('Escape')  # Finish the automatic label editor after creating a task.
+   qmb.locator('#bpmn-canvas').click(position={'x':300,'y':100})
+   expect(qmb.locator('.djs-shape[data-element-id^="Activity_"]')).to_have_count(1)
    qmb.locator('.djs-shape[data-element-id^="Activity_"] .djs-hit-all').click()
    qmb.locator('#bpmn-name').fill('CI Aufgabe '+device)
    qmb.locator('#bpmn-name').press('Tab')

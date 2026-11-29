@@ -95,3 +95,5 @@ body.flow-page{height:100dvh;min-height:0;overflow:hidden;display:flex;flex-dire
 @media(max-width:600px){.flow-stencils button{font-size:.72rem;gap:.25rem;padding:.3rem}}
 /* Native canvas menus stay below the workspace's toolbars and properties. */
 .flow-page .bpmn-workspace,.flow-page #bpmn-canvas{isolation:isolate}
+
+.flow-stencils [data-flow-shape]{cursor:grab;user-select:none}.flow-stencils [data-flow-shape]:active{cursor:grabbing}.flow-stencils [data-flow-shape]:disabled{cursor:default}
