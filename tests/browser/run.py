@@ -52,7 +52,7 @@ def drag_touch(page,box,engine='chromium'):
  else:
   page.evaluate("""async ({x,y})=>{
    const target=document.elementFromPoint(x,y);
-   const send=(type,px,py)=>{const point=new Touch({identifier:17,target,clientX:px,clientY:py,pageX:px+scrollX,pageY:py+scrollY});target.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,touches:type==='touchend'?[]:[point],targetTouches:type==='touchend'?[]:[point],changedTouches:[point]}));};
+   const send=(type,px,py)=>{const point={identifier:17,target,clientX:px,clientY:py,pageX:px+scrollX,pageY:py+scrollY};const event=document.createEvent('TouchEvent');event.initEvent(type,true,true);Object.defineProperties(event,{touches:{value:type==='touchend'?[]:[point]},targetTouches:{value:type==='touchend'?[]:[point]},changedTouches:{value:[point]}});target.dispatchEvent(event);};
    send('touchstart',x,y);
    for(let step=1;step<=12;step++){send('touchmove',x+45*step/12,y+35*step/12);await new Promise(requestAnimationFrame);}
    send('touchend',x+45,y+35);
