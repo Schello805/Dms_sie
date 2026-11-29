@@ -2,6 +2,9 @@
 (() => {
   'use strict';
   const config = JSON.parse(document.getElementById('bpmn-config').textContent);
+  const preferredMapLayout=()=>innerWidth>=1000&&innerWidth/innerHeight>=1.2?'wide':'compact';
+  let activeMapLayout=config.mapLayouts?preferredMapLayout():'single';
+  if(config.mapLayouts)config.xml=config.mapLayouts[activeMapLayout];
   const byId = id => document.getElementById(id);
   const status = (text, error = false) => {
     byId('bpmn-status').textContent = text;
@@ -25,7 +28,7 @@
     if (busy) return;
     busy = true; refresh();
     try {await callback();} catch (error) {status(error.message || 'Aktion fehlgeschlagen. Bitte den Stand exportieren und erneut versuchen.', true);}
-    finally {busy = false; refresh();}
+    finally {busy = false; refresh();if(config.mapLayouts)requestAnimationFrame(resizeWorkspace);}
   };
   const canvas = editor.get('canvas');
   const diagramBounds=()=>BpmnViewport.bounds(editor.get('elementRegistry').getAll().filter(element=>element!==canvas.getRootElement()&&canvas.findRoot(element)===canvas.getRootElement()));
@@ -46,6 +49,7 @@
     shell.style.setProperty('--flow-menu-height',Math.max(80,shell.clientHeight-toolbar.offsetHeight-20)+'px');
     const width=byId('bpmn-canvas').clientWidth,height=byId('bpmn-canvas').clientHeight;
     if(width<1||height<1)return;
+    if(ready&&!busy&&config.mapLayouts&&preferredMapLayout()!==activeMapLayout){changeMapLayout(preferredMapLayout());return;}
     if(!workspaceSize||workspaceSize.width!==width||workspaceSize.height!==height){
       const actual=canvas.viewbox(false),saved={x:actual.x+(workspaceSize?.width||width)/actual.scale/2,y:actual.y+(workspaceSize?.height||height)/actual.scale/2,zoom:actual.scale};
       workspaceSize={width,height};canvas.resized();
@@ -88,16 +92,16 @@
   };
   const registry = editor.get('elementRegistry');
   let readerSelected = null, restoring = true, detailsRequest = null;
-  let fingerprint=0;for(const char of config.xml)fingerprint=((fingerprint*31)^char.charCodeAt(0))|0;
+  let fingerprint=0;for(const char of (config.mapLayouts?.compact||config.xml))fingerprint=((fingerprint*31)^char.charCodeAt(0))|0;
   const statePrefix = 'ims-flow:v2:' + document.body.dataset.account + ':';
-  const stateKey = statePrefix + config.stateKey + ':' + config.edit + ':' + fingerprint;
+  const stateKey = () => statePrefix + config.stateKey + ':' + config.edit + ':' + fingerprint+':'+activeMapLayout;
   const persist = () => {
     if (!ready || restoring || config.edit) return;
     const box = canvas.viewbox();
     try {
       const keys = Object.keys(sessionStorage).filter(key => key.startsWith(statePrefix));
       while (keys.length > 80) sessionStorage.removeItem(keys.shift());
-      sessionStorage.setItem(stateKey,JSON.stringify({x:box.x+box.width/2,y:box.y+box.height/2,zoom:box.scale,mode:viewMode,selected:readerSelected}));
+      sessionStorage.setItem(stateKey(),JSON.stringify({x:box.x+box.width/2,y:box.y+box.height/2,zoom:box.scale,mode:viewMode,selected:readerSelected}));
     } catch (_) { /* Navigation remains usable with disabled browser storage. */ }
   };
   let stateTimer;
@@ -107,7 +111,7 @@
   const restore = () => {
     if (config.edit) return;
     try {
-      const state = JSON.parse(sessionStorage.getItem(stateKey) || 'null');
+      const state = JSON.parse(sessionStorage.getItem(stateKey()) || 'null');
       if(!state||!['manual','fit'].includes(state.mode))return;
       const width=byId('bpmn-canvas').clientWidth,height=byId('bpmn-canvas').clientHeight;
       if(state.mode==='fit')naturalView();
@@ -238,6 +242,16 @@
       }
     }
   };
+  const changeMapLayout=layout=>run(async()=>{
+    persist();const previousSelection=readerSelected;
+    ready=false;restoring=true;refresh();
+    try{
+      activeMapLayout=layout;config.xml=config.mapLayouts[layout];
+      await editor.importXML(config.xml);
+      ready=true;naturalView();annotate();
+      if(previousSelection&&registry.get(previousSelection))openElement(registry.get(previousSelection));
+    }finally{restoring=false;ready=true;}
+  });
   if (config.edit) {
     const properties=document.querySelector('.bpmn-properties');
     const setProperties = enabled => {properties.classList.toggle('is-open',enabled);byId('flow-properties-toggle').setAttribute('aria-expanded',String(enabled));};

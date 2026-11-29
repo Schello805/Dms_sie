@@ -37,7 +37,7 @@ def assert_fitted(page):
   if(!boxes.length)return false;
   const left=Math.min(...boxes.map(box=>box.left)),right=Math.max(...boxes.map(box=>box.right)),top=Math.min(...boxes.map(box=>box.top)),bottom=Math.max(...boxes.map(box=>box.bottom));
   return left>=canvas.left+8&&right<=canvas.right-8&&top>=canvas.top+8&&bottom<=canvas.bottom-8&&
-   (right-left>=canvas.width*.45||bottom-top>=canvas.height*.65);
+   right-left>=canvas.width*.7;
  }""",timeout=10000)
 
 def open_tools(page):
@@ -348,11 +348,13 @@ with sync_playwright() as p:
       ipad.screenshot(path=str(artifacts/(engine+'-ipad-landscape-map.png')))
       ipad.set_viewport_size({'width':1180,'height':680})
       assert_fitted(ipad)
+      ipad.set_viewport_size({'width':820,'height':1180})
+      assert_fitted(ipad)
       ipad.set_viewport_size({'width':1280,'height':800})
       assert_fitted(ipad)
       # Pagehide first stores the genuine state; poison it on a different same-origin page.
       ipad.goto(base+'/help/')
-      key=ipad.evaluate("Object.keys(sessionStorage).find(key=>key.startsWith('ims-flow:v2:'))")
+      key=ipad.evaluate("Object.keys(sessionStorage).find(key=>key.startsWith('ims-flow:v2:')&&key.endsWith(':wide'))")
       assert key,'No persisted diagram camera'
       ipad.evaluate('(key)=>sessionStorage.setItem(key,JSON.stringify({mode:"manual",x:100000,y:100000,zoom:.05}))',key)
       ipad.goto(base+'/processes/')
