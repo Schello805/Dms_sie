@@ -362,8 +362,9 @@
   run(async () => {
     if (!config.xml) {status('Noch keine Prozesse oder veröffentlichten Diagramme vorhanden.'); return;}
     const result = await editor.importXML(config.xml);
-    ready = true; naturalView(); annotate(); dirty = false;restore();restoring=false;
+    ready = true; naturalView(); annotate(); dirty = !!config.initialDirty;restore();restoring=false;
     status(result.warnings.length ? 'Diagramm geladen mit Hinweisen: ' + result.warnings.map(w => w.message).join('; ') : config.edit ? 'Editor bereit. Änderungen werden nicht automatisch gespeichert.' : 'Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht');
+    if(config.initialDirty){status('Unternehmensstruktur geladen. Noch nicht gespeichert oder veröffentlicht.');const url=new URL(location.href);url.searchParams.delete('structure');history.replaceState(null,'',url.pathname+url.search+url.hash);}
     byId('bpmn-canvas').dispatchEvent(new CustomEvent('bpmn-ready'));
   });
 })();

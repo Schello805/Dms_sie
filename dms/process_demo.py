@@ -65,7 +65,7 @@ BRANCHES = [
 
 
 def state():
-    return s.query("SELECT visible,EXISTS(SELECT 1 FROM ims_processes WHERE demo) AS installed,EXISTS(SELECT 1 FROM ims_processes WHERE demo AND parent_id IS NULL AND code IN ('DEMO-SIE-09','DEMO-SIE-10','DEMO-SIE-11','DEMO-SIE-12','DEMO-SIE-13','DEMO-SIE-14','DEMO-SIE-15','DEMO-SIE-16','DEMO-SIE-17','DEMO-SIE-18')) AS industrial FROM process_demo_settings WHERE id")[0]
+    return s.query("SELECT visible,EXISTS(SELECT 1 FROM ims_processes WHERE code='DEMO-SIE-COMPANY' AND demo) AS company,EXISTS(SELECT 1 FROM ims_processes WHERE demo) AS installed,EXISTS(SELECT 1 FROM ims_processes WHERE demo AND parent_id IS NULL AND code IN ('DEMO-SIE-09','DEMO-SIE-10','DEMO-SIE-11','DEMO-SIE-12','DEMO-SIE-13','DEMO-SIE-14','DEMO-SIE-15','DEMO-SIE-16','DEMO-SIE-17','DEMO-SIE-18')) AS industrial FROM process_demo_settings WHERE id")[0]
 
 
 @transaction.atomic

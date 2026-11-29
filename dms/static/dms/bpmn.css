@@ -112,3 +112,6 @@ body.flow-page{height:100dvh;min-height:0;overflow:hidden;display:flex;flex-dire
 .flow-page .is-reader #bpmn-canvas{background-color:#fff;background-image:radial-gradient(#e8eff2 .6px,transparent .6px);background-size:24px 24px}
 @media(max-width:700px){.flow-page .is-reader .bpmn-toolbar>.flow-utility{flex-basis:100%}.flow-page .is-reader .flow-view-tools{margin-left:0;width:100%;justify-content:flex-end}}
 @media(pointer:coarse){.flow-page .flow-utility input{font-size:16px}}
+
+/* Basic editing uses the fixed stencil and properties panels, never floating neighbours. */
+.bpmn-shell:not(.flow-advanced-tools) .djs-context-pad{display:none!important}

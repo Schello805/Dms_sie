@@ -50,8 +50,8 @@ class ProcessTests(TestCase):
         self.assertEqual(len(processes.nodes(True)),1)
         processes.save(self.reviewer,root,None,'ROOT',self.data('Root'),True,True,'')
         parent=root
-        for level in range(2,5):parent=processes.save(self.reviewer,None,parent,'L'+str(level),self.data('Level'),True,True,'')
-        with self.assertRaises(ValidationError):processes.save(self.reviewer,None,parent,'FIFTH',self.data('Invalid'),False,True,'')
+        for level in range(2,processes.MAX_DEPTH+1):parent=processes.save(self.reviewer,None,parent,'L'+str(level),self.data('Level'),True,True,'')
+        with self.assertRaises(ValidationError):processes.save(self.reviewer,None,parent,'TOO-DEEP',self.data('Invalid'),False,True,'')
         with self.assertRaises(DatabaseError),transaction.atomic():s.query('UPDATE ims_process_revisions SET payload=%s::jsonb',['{}'])
         with self.assertRaises(DatabaseError),transaction.atomic():s.query('UPDATE ims_processes SET parent_id=%s WHERE id=%s',[parent,root])
         processes.save(self.reviewer,root,None,'ROOT',self.data('Root'),False,False,'')

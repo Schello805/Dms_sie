@@ -2,7 +2,7 @@ from django.utils import timezone
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import DatabaseError, transaction
 from django.test import TestCase
-from . import tests as fixtures, services as s, processes, bpmn, process_demo
+from . import tests as fixtures, services as s, processes, bpmn, process_demo, process_map
 
 
 class BpmnTests(TestCase):
@@ -248,3 +248,44 @@ class BpmnTests(TestCase):
         bpmn.save(self.reviewer,None,xml,0,False)
         with self.assertRaises(ValidationError):bpmn.save(self.reviewer,None,xml,1,True)
         self.assertEqual(s.query('SELECT live_xml FROM process_bpmn WHERE process_id IS NULL')[0]['live_xml'],None)
+
+    def test_company_hierarchy_is_connected_deep_and_non_destructive(self):
+        from . import company_processes
+        from xml.etree import ElementTree as ET
+        self.enable_runtime_role()
+        process_demo.install(self.reviewer)
+        original=s.query('SELECT process_id,draft_xml,live_xml FROM process_bpmn ORDER BY process_id')
+        company=company_processes.ensure(self.reviewer)
+        nodes=processes.nodes(True)
+        codes={node['code']:node for node in nodes}
+        self.assertEqual(codes['DEMO-SIE-REVENUE']['parent_id'],company)
+        for key in ('VENDING','RVM'):
+            prefix='DEMO-SIE-'+key
+            self.assertEqual(codes[prefix]['parent_id'],codes['DEMO-SIE-REVENUE']['id'])
+            self.assertEqual(codes[prefix+'-PRODUCTION']['parent_id'],codes[prefix]['id'])
+            self.assertEqual(codes[prefix+'-PURCHASING']['parent_id'],codes[prefix+'-PRODUCTION']['id'])
+            self.assertEqual(codes[prefix+'-ASSEMBLY']['level'],6)
+        self.assertEqual(company_processes.ensure(self.reviewer),company)
+        self.assertEqual(s.query('SELECT process_id,draft_xml,live_xml FROM process_bpmn WHERE process_id=ANY(%s::bigint[]) ORDER BY process_id',[[item['process_id'] for item in original]]),original)
+        page=self.client.get('/processes/')
+        xml=page.context['config']['xml'];root=ET.fromstring(xml)
+        self.assertEqual(len(root.findall('.//{'+bpmn.BPMN+'}callActivity')),5)
+        self.assertEqual(len(root.findall('.//{'+bpmn.BPMN+'}association')),4)
+        for title in ('Betrieb der Firma','Generieren von Umsatz','Verkauf von Vending-Automaten','Verkauf von RVM-Automaten','Service'):self.assertIn(title,xml)
+        selected=codes['DEMO-SIE-RVM']
+        projected=ET.fromstring(process_map.visible_xml(xml,{node['id'] for node in nodes if node['id']!=selected['id']}))
+        self.assertFalse(any(edge.get('targetRef')=='Process_'+str(selected['id']) for edge in projected.findall('.//{'+bpmn.BPMN+'}association')))
+        bpmn.save(self.reviewer,None,bpmn.EMPTY,0,True)
+        self.client.force_login(self.reviewer)
+        response=self.client.post('/processes/demo/',{'action':'company'})
+        self.assertRedirects(response,'/processes/?edit=1&structure=company')
+        self.assertEqual(s.query('SELECT live_xml FROM process_bpmn WHERE process_id IS NULL')[0]['live_xml'],bpmn.EMPTY)
+        opened=self.client.get('/processes/?edit=1&structure=company')
+        self.assertTrue(opened.context['config']['initialDirty'])
+        self.assertIn('Betrieb der Firma',opened.context['config']['xml'])
+        self.assertEqual(self.client.get('/processes/').context['config']['xml'],process_map.visible_xml(bpmn.EMPTY,{node['id'] for node in processes.nodes(True)}))
+        process_demo.toggle(self.reviewer,False)
+        self.client.logout()
+        self.assertEqual(self.client.get(f'/processes/{company}/').status_code,404)
+        for user in (self.reader,self.author,self.approver):
+            with self.assertRaises(PermissionDenied):company_processes.ensure(user)

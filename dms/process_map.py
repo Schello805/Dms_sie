@@ -61,8 +61,43 @@ def visible_xml(content,visible_processes):
             if text.startswith('IMS-PROCESS-ID:') and (not text[15:].isdigit() or len(text[15:])>19 or int(text[15:]) not in visible_processes):
                 removed.add(element.get('id'))
     for element in root.iter():
-        if element.tag=='{'+bpmn.BPMN+'}sequenceFlow' and (element.get('sourceRef') in removed or element.get('targetRef') in removed):removed.add(element.get('id'))
+        if element.tag in ('{'+bpmn.BPMN+'}sequenceFlow','{'+bpmn.BPMN+'}association','{'+bpmn.BPMN+'}messageFlow') and (element.get('sourceRef') in removed or element.get('targetRef') in removed):removed.add(element.get('id'))
     for parent in root.iter():
         for element in list(parent):
             if element.get('id') in removed or element.get('bpmnElement') in removed or (element.tag in ('{'+bpmn.BPMN+'}incoming','{'+bpmn.BPMN+'}outgoing') and element.text in removed):parent.remove(element)
     return ET.tostring(root,encoding='unicode',xml_declaration=True)
+
+
+def hierarchy_diagram(nodes,edges,positions,unlinked=None):
+    """Explicit structural links, distinct from a temporal sequence of business activities."""
+    definitions=ET.Element('{'+bpmn.BPMN+'}definitions',{'id':'Definitions_Hierarchy','targetNamespace':'https://ims.local/hierarchy'})
+    process=child(definitions,'bpmn:process',{'id':'Hierarchy','isExecutable':'false'})
+    child(process,'bpmn:documentation',text='Prozesszuordnung und Drilldown. Die Verbindung zeigt eine Gliederung, keine zeitliche Ablaufreihenfolge.')
+    plane=child(child(definitions,'bpmndi:BPMNDiagram',{'id':'Diagram_Hierarchy'}),'bpmndi:BPMNPlane',{'id':'Plane_Hierarchy','bpmnElement':'Hierarchy'})
+    for node in nodes:
+        identifier='Process_'+str(node['id']);x,y=positions[node['id']]
+        item=child(process,'bpmn:callActivity',{'id':identifier,'name':node['data']['title']})
+        if node['id']!=unlinked:child(item,'bpmn:documentation',text='IMS-PROCESS-ID:'+str(node['id']))
+        shape=child(plane,'bpmndi:BPMNShape',{'id':'Shape_'+identifier,'bpmnElement':identifier})
+        child(shape,'dc:Bounds',dict(x=str(x),y=str(y),width='240',height='80'))
+    for source,target in edges:
+        identifier=f'Hierarchy_{source}_{target}'
+        child(process,'bpmn:association',{'id':identifier,'sourceRef':'Process_'+str(source),'targetRef':'Process_'+str(target),'associationDirection':'One'})
+        edge=child(plane,'bpmndi:BPMNEdge',{'id':'Edge_'+identifier,'bpmnElement':identifier})
+        sx,sy=positions[source];tx,ty=positions[target]
+        # Route multi-row child groups around the outside instead of through neighbours.
+        if ty-sy>260:
+            points=[(sx+120,sy+80),(sx+120,sy+105),(25,sy+105),(25,ty-25),(tx+120,ty-25),(tx+120,ty)]
+        else:
+            middle=(sy+80+ty)/2
+            points=[(sx+120,sy+80),(sx+120,middle),(tx+120,middle),(tx+120,ty)]
+        for x,y in points:child(edge,'di:waypoint',{'x':str(x),'y':str(y)})
+    return ET.tostring(definitions,encoding='unicode',xml_declaration=True)
+
+
+def hierarchy(parent,children):
+    positions={parent['id']:(360,40)}
+    for index,node in enumerate(children):
+        row,column=divmod(index,3);count=min(3,len(children)-row*3)
+        positions[node['id']]=(360+(column-(count-1)/2)*300,185+row*130)
+    return hierarchy_diagram([parent]+children,[(parent['id'],node['id']) for node in children],positions,unlinked=parent['id'])

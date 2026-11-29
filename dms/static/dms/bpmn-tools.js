@@ -19,7 +19,7 @@
    if(ids.PROCESS&&!p.has(ids.PROCESS))add('Unterprozess nicht zugänglich oder nicht vorhanden.');
    for(const id of documentIds(element))if(!documents.some(doc=>String(doc.id)===id&&doc.available!==false))add('Dokument '+(documents.find(doc=>String(doc.id)===id)?.title||id)+' nicht freigegeben, nicht zugänglich oder nicht vorhanden.');
    const node=/^bpmn:.*(?:Task|Activity|Event|Gateway|SubProcess)$/.test(element.type);
-   if(node&&!edges.some(e=>e.source===element||e.target===element))add('Keine Ablaufverbindung.');
+   if(node&&!edges.some(e=>e.source===element||e.target===element)&&!(element.type==='bpmn:CallActivity'&&elements.some(e=>e.type==='bpmn:Association'&&(e.source===element||e.target===element))))add('Keine Ablaufverbindung.');
    if(element.type==='bpmn:ExclusiveGateway'||element.type==='bpmn:InclusiveGateway'){
     const outgoing=edges.filter(e=>e.source===element);
     if(outgoing.length>1)for(const edge of outgoing)if(!(edge.businessObject.name||'').trim()&&element.businessObject.default!==edge.businessObject)result.push({id:edge.id,text:name+': Ausgang ohne Beschriftung.'});
@@ -34,7 +34,7 @@
  // Rank directed components after removing DFS back edges. Rework loops remain loops.
  const verticalLayout=elements=>{
   const shapes=elements.filter(e=>!e.waypoints&&!e.labelTarget&&!e.host&&e.parent),byId=new Map(shapes.map(e=>[e.id,e]));
-  const edges=elements.filter(e=>e.type==='bpmn:SequenceFlow'&&byId.has(e.source?.id)&&byId.has(e.target?.id));
+  const edges=elements.filter(e=>['bpmn:SequenceFlow','bpmn:Association'].includes(e.type)&&byId.has(e.source?.id)&&byId.has(e.target?.id));
   const outgoing=id=>edges.filter(e=>e.source.id===id),seen=new Set(),active=new Set(),forward=[];
   const visit=id=>{if(seen.has(id))return;seen.add(id);active.add(id);for(const edge of outgoing(id)){if(!active.has(edge.target.id)){forward.push(edge);visit(edge.target.id);}}active.delete(id);};
   [...shapes].sort((a,b)=>(a.type==='bpmn:StartEvent'?-1:0)-(b.type==='bpmn:StartEvent'?-1:0)||(a.y||0)-(b.y||0)||(a.x||0)-(b.x||0)).forEach(e=>visit(e.id));

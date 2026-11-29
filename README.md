@@ -4,6 +4,20 @@ Lokales Dokumentenmanagement für das integrierte Managementsystem im Unternehme
 Planungsumfang: etwa 800 Benutzer, 30 Abteilungen und 1.000 Dokumente.
 Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
+## Release 0.15.0: Zusammenhängende Unternehmensstruktur
+
+Die Unternehmensübersicht beginnt mit Betrieb der Firma → Generieren von Umsatz →
+Verkauf von Vending-Automaten / Verkauf von RVM-Automaten / Service. Unter beiden
+Verkaufszweigen folgen Auftragsklärung, Produktion und Auslieferung. Unter Produktion
+liegen Produktionsplanung, Einkauf, Fertigung/Montage und Endprüfung, darunter weitere
+Arbeitsprozesse. Bis zu 16 Ebenen ermöglichen den vollständigen Drilldown.
+Als QMB: Prozesse → Verwalten → Unternehmensstruktur öffnen. Dies ergänzt fehlende
+Beispielprozesse und lädt die Übersicht zunächst lokal im Editor. Speichern und
+Veröffentlichen erfolgen ausdrücklich; vorhandene Zeichnungen werden nicht automatisch ersetzt.
+Die früheren Fachprozesse bleiben über „Unternehmen führen und unterstützen“ erreichbar.
+Schwebende Kontextsymbole sind im normalen Editor ausgeblendet. Die feste Formenleiste
+enthält auch Entfernen; weitere BPMN-Werkzeuge bleiben über „Weitere Formen“ verfügbar.
+
 ## Release 0.14.0: Bearbeitbare Prozesslandkarte und vertikale Abläufe
 
 Der QMB öffnet die Landkarte und jeden Prozess direkt über „Diagramm bearbeiten“.

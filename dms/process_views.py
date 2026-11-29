@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.http import Http404
 from django.shortcuts import redirect, render
-from . import processes, process_demo, demo_diagrams, services as s
+from . import processes, process_demo, demo_diagrams, company_processes, services as s
 from .form_ui import AppForm
 from .audit_text import OptionalReasonField
 from .policies import is_qmb, require_qmb
@@ -44,7 +44,7 @@ def edit(request,target=None):
     try:parent_id=current['parent_id'] if current else int(request.GET['parent']) if request.GET.get('parent') else None
     except ValueError:raise Http404
     parent=all_nodes.get(parent_id) if parent_id else None
-    if parent_id and (not parent or parent['level']>=4):raise Http404
+    if parent_id and (not parent or parent['level']>=processes.MAX_DEPTH):raise Http404
     initial={**current['draft'],'code':current['code'],'active':current['active']} if current else {'active':True}
     form=ProcessForm(request.POST or None,initial=initial)
     if current:form.fields['code'].disabled=True
@@ -66,7 +66,15 @@ def demo(request):
         from django.http import HttpResponseNotAllowed
         return HttpResponseNotAllowed(['POST'])
     try:
-        if request.POST.get('action')=='install':process_demo.install(request.user)
+        if request.POST.get('action')=='install':
+            process_demo.install(request.user)
+            company_processes.ensure(request.user)
+        elif request.POST.get('action')=='company':
+            company_processes.ensure(request.user)
+            process_demo.toggle(request.user,True)
+            messages.success(request,'Unternehmensstruktur als Zeichenstand geöffnet. Vorhandene Lesefassung bleibt bis zur Veröffentlichung erhalten.')
+            from django.urls import reverse
+            return redirect(reverse('processes')+'?edit=1&structure=company')
         elif request.POST.get('action')=='extend':
             count=process_demo.install(request.user,show=False)
             messages.success(request,f'{count} neue Industrie-Demoprozesse ergänzt. Vorhandene Inhalte und die Sichtbarkeit bleiben erhalten.')

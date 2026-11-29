@@ -123,6 +123,11 @@ with sync_playwright() as p:
    assert application_scale(reader)==catalog_scale,'Application chrome changes scale between documents and processes'
    reader.screenshot(path=str(artifacts/(device+'-process-landscape.png')),full_page=True)
    for title in titles:
+    if not reader.get_by_role('button',name=re.compile(re.escape(title))).count():
+     reader.locator('#flow-find').fill(title)
+     reader.locator('#flow-find-results').get_by_role('link',name=re.compile(re.escape(title))).click()
+     expect(reader.get_by_role('heading',name=title,exact=True)).to_be_visible()
+     continue
     reader.get_by_role('button',name=re.compile(re.escape(title))).click()
     reader.get_by_role('link',name='Unterprozess öffnen',exact=True).click()
     expect(reader.get_by_role('heading',name=title,exact=True)).to_be_visible()
@@ -132,6 +137,8 @@ with sync_playwright() as p:
    qmb.goto(base+f'/processes/{parent}/bpmn/?edit=1')
    expect(qmb.locator('#bpmn-status')).to_have_text('Editor bereit. Änderungen werden nicht automatisch gespeichert.')
    qmb.locator('[data-element-id="StartEvent_IMS"] .djs-hit-all').click()
+   expect(qmb.locator('.djs-context-pad.open')).not_to_be_visible()
+   expect(qmb.locator('#flow-delete')).to_be_enabled()
    qmb.locator('#bpmn-name').fill('CI BPMN Start '+device)
    qmb.locator('#bpmn-name').press('Tab')
    qmb.get_by_role('button',name='Prozess auswählen',exact=True).click()
@@ -381,8 +388,7 @@ with sync_playwright() as p:
       if engine=='webkit':ipad_browser.close()
    if device=='desktop':
     qmb.locator('#flow-find').fill('instand halten')
-    qmb.locator('#flow-find-results').get_by_role('button',name=re.compile('Anlagen instand halten')).click()
-    qmb.get_by_role('link',name='Unterprozess öffnen',exact=True).click()
+    qmb.locator('#flow-find-results').get_by_role('link',name=re.compile('Anlagen instand halten')).click()
     expect(qmb.get_by_role('heading',name='Anlagen instand halten',exact=True)).to_be_visible()
     expect(qmb.locator('.djs-connection')).to_have_count(5)
     expect(qmb.locator('[data-element-id="Decision"]')).to_have_count(1)
@@ -406,11 +412,19 @@ with sync_playwright() as p:
     assert abs(saved[0]-original[0])>10 or abs(saved[1]-original[1])>10,'Landscape movement was not saved'
     qmb.screenshot(path=str(artifacts/'desktop-landscape-editor.png'))
     qmb.get_by_role('link',name='Lesefassung',exact=True).first.click()
-   demo_link=qmb.get_by_role('button',name=re.compile('Automaten fertigen und prüfen'))
-   expect(demo_link).to_be_visible()
-   qmb.get_by_role('button',name='Gesamtansicht',exact=True).click()
-   demo_link.click()
-   qmb.get_by_role('link',name='Unterprozess öffnen',exact=True).click()
+   expect(qmb.get_by_role('button',name='Betrieb der Firma',exact=True)).to_be_visible()
+   for title in ('Generieren von Umsatz','Verkauf von Vending-Automaten','Verkauf von RVM-Automaten','Service'):
+    expect(qmb.get_by_role('button',name=title,exact=True)).to_be_visible()
+   qmb.screenshot(path=str(artifacts/(device+'-company-overview.png')))
+   reader.goto(base+'/processes/')
+   for title in ('Verkauf von Vending-Automaten','Produktion · Vending-Automaten','Fertigung und Montage','Automaten montieren und konfigurieren'):
+    reader.get_by_role('button',name=title,exact=True).click()
+    reader.get_by_role('link',name='Unterprozess öffnen',exact=True).click()
+    expect(reader.get_by_role('heading',name=title,exact=True)).to_be_visible()
+   expect(reader.locator('.process-breadcrumb span[aria-hidden=true]')).to_have_count(6)
+   reader.screenshot(path=str(artifacts/(device+'-company-production-drilldown.png')))
+   qmb.locator('#flow-find').fill('Automaten fertigen und prüfen')
+   qmb.locator('#flow-find-results').get_by_role('link',name=re.compile('Automaten fertigen und prüfen')).click()
    expect(qmb.locator('#bpmn-status')).to_have_text('Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht')
    demo_url=qmb.url
    assert re.search(r'/processes/\d+/$',demo_url)

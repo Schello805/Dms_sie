@@ -1,11 +1,12 @@
-"""Four-level process landscape, independent drafts and immutable published revisions."""
+"""Hierarchical process landscape, independent drafts and immutable published revisions."""
 import json
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError, IntegrityError, transaction
 from . import services as s
 from .policies import require_qmb
 
-LEVELS = {1:'Kernprozess',2:'Hauptprozess',3:'Einzelprozess',4:'Arbeitsprozess'}
+MAX_DEPTH = 16
+LEVELS = {1:'Kernprozess',2:'Hauptprozess',3:'Einzelprozess',4:'Arbeitsprozess',**{level:f'Teilprozess · Ebene {level}' for level in range(5,MAX_DEPTH+1)}}
 
 
 def nodes(manage=False, target=None, search=''):

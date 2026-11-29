@@ -30,6 +30,7 @@
         row.append(name,remove);list.append(row);
       }
       for (const button of shell.querySelectorAll('[data-flow-shape],#flow-connect')) button.disabled = !ready || busy;
+      byId('flow-delete').disabled=!ready||busy||!editor.get('selection').get().length;
       byId('flow-undo').disabled = !ready || busy || !stack.canUndo();
       byId('flow-redo').disabled = !ready || busy || !stack.canRedo();
     };
@@ -142,6 +143,7 @@
       if (!ready || busy) return;
       editor.get('globalConnect').toggle();status('Ausgangsschritt und anschließend Ziel anklicken. Esc bricht ab.');
     });
+    byId('flow-delete').addEventListener('click',()=>{if(ready&&!busy)editor.get('modeling').removeElements(editor.get('selection').get().slice());});
     byId('flow-undo').addEventListener('click',() => {if (!busy && stack.canUndo()) stack.undo();});
     byId('flow-redo').addEventListener('click',() => {if (!busy && stack.canRedo()) stack.redo();});
     byId('flow-advanced').addEventListener('click',() => {
