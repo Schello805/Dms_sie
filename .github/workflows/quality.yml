@@ -49,6 +49,7 @@ jobs:
           node --check dms/static/dms/bpmn-editor.js
           node --check dms/static/dms/bpmn.js
           node --check dms/static/dms/bpmn-tools.js
+          node tests/test_bpmn_viewport.cjs
           node tests/test_bpmn_tools.cjs
           node --check dms/static/dms/app.js
           node --check dms/static/dms/catalog.js
@@ -112,7 +113,7 @@ jobs:
         run: |
           echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80ims-ci-retries
       - name: Install browser on CI runner
-        run: python -m playwright install --with-deps chromium
+        run: python -m playwright install --with-deps chromium webkit
       - name: Browser tests with restricted runtime role
         env:
           PGUSER: ims_ci_app

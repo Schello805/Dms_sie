@@ -30,6 +30,16 @@ def assert_workspace(page):
  footer=page.locator('.site-footer').bounding_box()
  assert footer['y']+footer['height']<=dimensions['h']+2,'Footer is outside viewport'
 
+def assert_fitted(page):
+ page.wait_for_function("""() => {
+  const canvas=document.querySelector('#bpmn-canvas').getBoundingClientRect();
+  const boxes=[...document.querySelectorAll('.djs-shape')].map(node=>node.getBoundingClientRect()).filter(box=>box.width&&box.height);
+  if(!boxes.length)return false;
+  const left=Math.min(...boxes.map(box=>box.left)),right=Math.max(...boxes.map(box=>box.right)),top=Math.min(...boxes.map(box=>box.top)),bottom=Math.max(...boxes.map(box=>box.bottom));
+  return left>=canvas.left+8&&right<=canvas.right-8&&top>=canvas.top+8&&bottom<=canvas.bottom-8&&
+   (right-left>=canvas.width*.45||bottom-top>=canvas.height*.65);
+ }""",timeout=10000)
+
 def open_tools(page):
  if page.locator('.flow-edit-menu').get_attribute('open') is None:page.locator('.flow-edit-menu>summary').click()
 
@@ -326,6 +336,35 @@ with sync_playwright() as p:
    qmb.goto(base+'/processes/')
    qmb.locator('.flow-manage > summary').click()
    qmb.get_by_role('button',name='Demo-Prozesse anlegen' if device=='desktop' else 'Demo-Prozesse einblenden',exact=True).click()
+   if device=='desktop':
+    # Exercise both rendering engines at the landscape size of the reported iPad issue.
+    for engine in ('chromium','webkit'):
+     ipad_browser=p.webkit.launch() if engine=='webkit' else browser
+     ipad_context=ipad_browser.new_context(viewport={'width':1280,'height':800},is_mobile=True,has_touch=True)
+     try:
+      ipad=ipad_context.new_page();ipad.goto(base+'/processes/')
+      expect(ipad.locator('#bpmn-status')).to_have_text('Schritte anklicken · Zum Verschieben ziehen · + / − zum Zoomen')
+      assert_workspace(ipad);assert_fitted(ipad)
+      ipad.screenshot(path=str(artifacts/(engine+'-ipad-landscape-map.png')))
+      ipad.set_viewport_size({'width':1180,'height':680})
+      assert_fitted(ipad)
+      ipad.set_viewport_size({'width':1280,'height':800})
+      assert_fitted(ipad)
+      # Pagehide first stores the genuine state; poison it on a different same-origin page.
+      ipad.goto(base+'/help/')
+      key=ipad.evaluate("Object.keys(sessionStorage).find(key=>key.startsWith('ims-flow:v2:'))")
+      assert key,'No persisted diagram camera'
+      ipad.evaluate('(key)=>sessionStorage.setItem(key,JSON.stringify({mode:"manual",x:100000,y:100000,zoom:.05}))',key)
+      ipad.goto(base+'/processes/')
+      expect(ipad.locator('#bpmn-status')).to_have_text('Schritte anklicken · Zum Verschieben ziehen · + / − zum Zoomen')
+      assert_fitted(ipad)
+      ipad.get_by_role('button',name='Zoom auf 100 Prozent',exact=True).click()
+      expect(ipad.locator('#bpmn-actual')).to_have_text('100 %')
+      ipad.get_by_role('button',name='Gesamtansicht',exact=True).click()
+      assert_fitted(ipad)
+     finally:
+      ipad_context.close()
+      if engine=='webkit':ipad_browser.close()
    if device=='desktop':
     qmb.locator('#flow-find').fill('instand halten')
     qmb.locator('#flow-find-results').get_by_role('button',name=re.compile('Anlagen instand halten')).click()

@@ -10,8 +10,9 @@
   const names = {'Create StartEvent':'Startereignis erstellen','Create EndEvent':'Endereignis erstellen','Create Task':'Aufgabe erstellen','Create expanded SubProcess':'Unterprozess erstellen','Create ExclusiveGateway':'Gateway erstellen','Create Pool/Participant':'Pool erstellen','Activate the hand tool':'Verschieben','Activate the lasso tool':'Mehrfachauswahl','Activate the create/remove space tool':'Abstände ändern','Activate the global connect tool':'Verbindung erstellen','Remove':'Entfernen','Change type':'Typ ändern','Connect using Sequence/MessageFlow or Association':'Verbinden','Append Task':'Aufgabe anhängen','Append EndEvent':'Endereignis anhängen','Append Gateway':'Gateway anhängen','Append Intermediate/Boundary Event':'Zwischenereignis anhängen','Add TextAnnotation':'Notiz hinzufügen'};
   const translate = (text, values) => (names[text] || text).replace(/\{([^}]+)\}/g, (_, key) => values && key in values ? values[key] : '{' + key + '}');
   const editor = new BpmnJS({container:'#bpmn-canvas',textRenderer:{defaultStyle:{fontFamily:'Arial, sans-serif',fontSize:15},externalStyle:{fontSize:13}},bpmnRenderer:{defaultFillColor:'#f7fbfc',defaultStrokeColor:'#386c79',defaultLabelColor:'#173b49'},additionalModules:[{translate:['value',translate]}]});
-  let ready = false, dirty = false, busy = false, generation = 0, selected = null, viewSnapshot = null;
-  const buttons = ['bpmn-save','bpmn-publish','bpmn-export','bpmn-svg','bpmn-fit','bpmn-zoom-in','bpmn-zoom-out','bpmn-check','bpmn-align','bpmn-size','bpmn-space','bpmn-select-all'];
+  let ready = false, dirty = false, busy = false, generation = 0, selected = null;
+  let viewMode='fit',applyingView=false;
+  const buttons = ['bpmn-save','bpmn-publish','bpmn-export','bpmn-svg','bpmn-fit','bpmn-zoom-in','bpmn-zoom-out','bpmn-actual','bpmn-check','bpmn-align','bpmn-size','bpmn-space','bpmn-select-all'];
   const refresh = () => {buttons.forEach(id => {if (byId(id)) byId(id).disabled = !ready || busy;});byId('bpmn-canvas').dispatchEvent(new CustomEvent('bpmn-state',{detail:{ready,busy}}));};
   const markDirty = () => {dirty = true; generation++; status('Ungespeicherte Änderungen.');};
   const download = (data, extension, type) => {
@@ -27,40 +28,49 @@
     finally {busy = false; refresh();}
   };
   const canvas = editor.get('canvas');
-  const naturalView = () => {
-    canvas.resized();canvas.zoom('fit-viewport');
-    const inner=canvas.viewbox().inner, width=byId('bpmn-canvas').clientWidth, height=byId('bpmn-canvas').clientHeight;
-    const left=config.edit?(document.querySelector('.flow-stencils')?.offsetWidth || 112)+48:24;
-    const scale=Math.min(1.1,Math.max(.05,Math.min((width-left-24)/Math.max(1,inner.width),(height-48)/Math.max(1,inner.height))));
-    canvas.viewbox({x:inner.x-left/scale,y:inner.y-(height/scale-inner.height)/2,width:width/scale,height:height/scale});
+  const diagramBounds=()=>BpmnViewport.bounds(editor.get('elementRegistry').getAll().filter(element=>element!==canvas.getRootElement()&&canvas.findRoot(element)===canvas.getRootElement()));
+  const zoomLabel=()=>{byId('bpmn-actual').textContent=Math.round(canvas.zoom()*100)+' %';};
+  const view=(box)=>{applyingView=true;try{canvas.viewbox(box);zoomLabel();}finally{applyingView=false;}};
+  const optimalView=()=>{
+    const bounds=diagramBounds(),left=config.edit?(document.querySelector('.flow-stencils')?.offsetWidth||112)+48:24;
+    const box=BpmnViewport.fit(bounds,byId('bpmn-canvas').clientWidth,byId('bpmn-canvas').clientHeight,left);
+    if(box&&config.edit)box.x=bounds.x-left/box.scale;
+    return box;
   };
-  let workspaceSize = null;
-  const resizeWorkspace = () => {
+  const naturalView=()=>{canvas.resized();const box=optimalView();if(box){viewMode='fit';view(box);}};
+  let workspaceSize=null;
+  const resizeWorkspace=()=>{
     const shell=byId('bpmn-shell'),toolbar=shell.querySelector('.bpmn-toolbar'),utility=shell.querySelector('.flow-utility');
     const shellBox=shell.getBoundingClientRect();
-    shell.style.setProperty('--flow-tools-height',Math.round(utility.getBoundingClientRect().bottom-shellBox.top)+'px');
+    shell.style.setProperty('--flow-tools-height',Math.round(Math.max(toolbar.getBoundingClientRect().bottom,utility.getBoundingClientRect().bottom)-shellBox.top)+'px');
     shell.style.setProperty('--flow-menu-height',Math.max(80,shell.clientHeight-toolbar.offsetHeight-20)+'px');
     const width=byId('bpmn-canvas').clientWidth,height=byId('bpmn-canvas').clientHeight;
     if(width<1||height<1)return;
-    const changed=!workspaceSize||workspaceSize.width!==width||workspaceSize.height!==height;
-    if(changed){
-      const saved=viewSnapshot,wide=innerWidth>innerHeight,rotated=workspaceSize&&workspaceSize.wide!==wide;
-      workspaceSize={width,height,wide};canvas.resized();
-      if(ready&&saved){
-        const inner=canvas.viewbox().inner,w=width/saved.zoom,h=height/saved.zoom;
-        let x=saved.x,y=saved.y;
-        const outside=x+w/2<inner.x||x-w/2>inner.x+inner.width||y+h/2<inner.y||y-h/2>inner.y+inner.height;
-        const offCentre=x<inner.x||x>inner.x+inner.width||y<inner.y||y>inner.y+inner.height;
-        if(!config.edit&&(outside||(rotated&&offCentre))){x=inner.x+inner.width/2;y=inner.y+inner.height/2;}
-        canvas.viewbox({x:x-w/2,y:y-h/2,width:w,height:h});
+    if(!workspaceSize||workspaceSize.width!==width||workspaceSize.height!==height){
+      const actual=canvas.viewbox(false),saved={x:actual.x+(workspaceSize?.width||width)/actual.scale/2,y:actual.y+(workspaceSize?.height||height)/actual.scale/2,zoom:actual.scale};
+      workspaceSize={width,height};canvas.resized();
+      if(ready){
+        if(viewMode==='fit'||!BpmnViewport.usable(saved,diagramBounds(),width,height,optimalView()))naturalView();
+        else view({x:saved.x-width/saved.zoom/2,y:saved.y-height/saved.zoom/2,width:width/saved.zoom,height:height/saved.zoom});
       }
     }
-    if(ready&&!config.edit&&readerSelected&&!restoring)revealSelection(registry.get(readerSelected));
+    if(ready&&!config.edit&&readerSelected&&!restoring)revealSelection(editor.get('elementRegistry').get(readerSelected));
   };
-  const fit = () => config.edit ? naturalView() : canvas.zoom('fit-viewport');
-  byId('bpmn-fit').addEventListener('click', fit);
-  byId('bpmn-zoom-in').addEventListener('click', () => canvas.zoom(Math.min(3,canvas.zoom() * 1.25)));
-  byId('bpmn-zoom-out').addEventListener('click', () => canvas.zoom(Math.max(.05,canvas.zoom() / 1.25)));
+  const fit=()=>{if(!config.edit)closeDetails();naturalView();};
+  byId('bpmn-fit').addEventListener('click',fit);
+  editor.on('canvas.viewbox.changing',()=>{if(ready&&!restoring&&!applyingView)viewMode='manual';});
+  byId('bpmn-actual').addEventListener('click',()=>{
+    const box=diagramBounds();if(!box)return;viewMode='manual';
+    const width=byId('bpmn-canvas').clientWidth,height=byId('bpmn-canvas').clientHeight;
+    view({x:config.edit?box.x-(document.querySelector('.flow-stencils')?.offsetWidth||112)-48:box.x+box.width/2-width/2,y:box.y+box.height/2-height/2,width,height});
+  });
+  byId('bpmn-zoom-in').addEventListener('click',()=>{canvas.zoom(Math.min(3,canvas.zoom()*1.25));zoomLabel();});
+  byId('bpmn-zoom-out').addEventListener('click',()=>{canvas.zoom(Math.max(.01,canvas.zoom()/1.25));zoomLabel();});
+  if(!config.edit){
+    const shell=byId('bpmn-shell');shell.classList.add('is-reader');
+    shell.querySelector('.bpmn-toolbar').prepend(shell.querySelector('.flow-utility'));
+    if(config.stateKey==='map')byId('flow-back').hidden=true;
+  }
   const fullscreen = () => {
     const enabled = byId('bpmn-shell').classList.toggle('is-fullscreen');
     document.body.classList.toggle('flow-fullscreen-open', enabled);
@@ -79,7 +89,7 @@
   const registry = editor.get('elementRegistry');
   let readerSelected = null, restoring = true, detailsRequest = null;
   let fingerprint=0;for(const char of config.xml)fingerprint=((fingerprint*31)^char.charCodeAt(0))|0;
-  const statePrefix = 'ims-flow:' + document.body.dataset.account + ':';
+  const statePrefix = 'ims-flow:v2:' + document.body.dataset.account + ':';
   const stateKey = statePrefix + config.stateKey + ':' + config.edit + ':' + fingerprint;
   const persist = () => {
     if (!ready || restoring || config.edit) return;
@@ -87,20 +97,23 @@
     try {
       const keys = Object.keys(sessionStorage).filter(key => key.startsWith(statePrefix));
       while (keys.length > 80) sessionStorage.removeItem(keys.shift());
-      sessionStorage.setItem(stateKey,JSON.stringify({x:box.x+box.width/2,y:box.y+box.height/2,zoom:box.scale,selected:readerSelected}));
+      sessionStorage.setItem(stateKey,JSON.stringify({x:box.x+box.width/2,y:box.y+box.height/2,zoom:box.scale,mode:viewMode,selected:readerSelected}));
     } catch (_) { /* Navigation remains usable with disabled browser storage. */ }
   };
   let stateTimer;
-  editor.on('canvas.viewbox.changed', event => {const box=event.viewbox||canvas.viewbox();viewSnapshot={x:box.x+box.width/2,y:box.y+box.height/2,zoom:box.scale};clearTimeout(stateTimer);stateTimer=setTimeout(persist,150);});
+  editor.on('canvas.viewbox.changed', event => {zoomLabel();clearTimeout(stateTimer);stateTimer=setTimeout(persist,150);});
   window.addEventListener('pagehide',persist);
   window.addEventListener('pageshow',event => {if (event.persisted && ready) restore();});
   const restore = () => {
     if (config.edit) return;
     try {
       const state = JSON.parse(sessionStorage.getItem(stateKey) || 'null');
-      if (!state || ![state.x,state.y,state.zoom].every(Number.isFinite) || state.zoom < .01 || state.zoom > 3) return;
-      const width = byId('bpmn-canvas').clientWidth / state.zoom, height = byId('bpmn-canvas').clientHeight / state.zoom;
-      canvas.viewbox({x:state.x-width/2,y:state.y-height/2,width,height});
+      if(!state||!['manual','fit'].includes(state.mode))return;
+      const width=byId('bpmn-canvas').clientWidth,height=byId('bpmn-canvas').clientHeight;
+      if(state.mode==='fit')naturalView();
+      else if(BpmnViewport.usable(state,diagramBounds(),width,height,optimalView())){
+        viewMode='manual';view({x:state.x-width/state.zoom/2,y:state.y-height/state.zoom/2,width:width/state.zoom,height:height/state.zoom});
+      }else return;
       if (state.selected && registry.get(state.selected)) openElement(registry.get(state.selected),false);
     } catch (_) { /* Ignore outdated or malformed view state. */ }
   };

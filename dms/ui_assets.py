@@ -10,6 +10,7 @@ ASSET_ROOT = Path(__file__).resolve().parent / 'static' / 'dms'
 ASSET_TYPES = {
     'bpmn-upload.js': 'text/javascript',
     'bpmn-editor.js': 'text/javascript',
+    'bpmn-viewport.js': 'text/javascript',
     'bpmn-tools.js': 'text/javascript',
     'bpmn.js': 'text/javascript',
     'bpmn.css': 'text/css',

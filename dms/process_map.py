@@ -15,25 +15,31 @@ def build(nodes, industrial=None):
     process=child(definitions,'bpmn:process',{'id':'Process_Map','isExecutable':'false'})
     plane=child(child(definitions,'bpmndi:BPMNDiagram',{'id':'Diagram_Map'}),'bpmndi:BPMNPlane',{'id':'Plane_Map','bpmnElement':'Process_Map'})
     positions={}
-    demo_present=any(node.get('demo') for node in nodes)
+    present={node['code'] for node in nodes if node.get('demo')}
+    chain_slots=[number for number in chain if f'DEMO-SIE-{number:02}' in present]
+    support_slots=[number for number in DEMO_SUPPORT if f'DEMO-SIE-{number:02}' in present]
+    management='DEMO-SIE-07' in present
+    chain_y=180 if management else 40
+    support_y=chain_y+((len(chain_slots)+3)//4)*130+10
+    other_y=(support_y+((len(support_slots)+3)//4)*120+30) if support_slots else (chain_y+((len(chain_slots)+3)//4)*130+20 if chain_slots else (180 if management else 40))
     other_index=0
     for node in nodes:
         identifier='Process_'+str(node['id'])
         code=node['code'];demo=node.get('demo',False)
         demo_number=next((number for number in range(1,19) if code==f'DEMO-SIE-{number:02}'),None) if demo else None
         if demo_number in chain:
-            index=chain.index(demo_number);row,column=divmod(index,4)
-            x=60+(column if row==0 else 3-column)*280;y=240+row*180
-        elif demo_number==7:x=60;y=60
+            index=chain_slots.index(demo_number);row,column=divmod(index,4)
+            x=60+(column if row==0 else 3-column)*280;y=chain_y+row*130
+        elif demo_number==7:x=60;y=40
         elif demo_number in DEMO_SUPPORT:
-            index=DEMO_SUPPORT.index(demo_number);x=60+(index%4)*280;y=660+(index//4)*160
+            index=support_slots.index(demo_number);x=60+(index%4)*280;y=support_y+(index//4)*120
         else:
-            x=60+(other_index%3)*280;y=(1180 if demo_present else 60)+(other_index//3)*160
+            x=60+(other_index%4)*280;y=other_y+(other_index//4)*130
             other_index+=1
         item=child(process,'bpmn:callActivity',{'id':identifier,'name':node['data']['title']+(' · DEMO' if demo else '')+(' · Entwurf' if not node['live'] else '')})
         child(item,'bpmn:documentation',text='IMS-PROCESS-ID:'+str(node['id']))
         shape=child(plane,'bpmndi:BPMNShape',{'id':'Shape_'+identifier,'bpmnElement':identifier})
-        child(shape,'dc:Bounds',dict(x=str(x),y=str(y),width='220',height='100'))
+        child(shape,'dc:Bounds',dict(x=str(x),y=str(y),width='220',height='90'))
         positions[code]=(identifier,x,y,demo)
     # Link adjacent editorial steps only when both are present. Never bridge a hidden step.
     for index,(left,right) in enumerate(zip(chain,chain[1:]),1):
@@ -42,8 +48,8 @@ def build(nodes, industrial=None):
             identifier='DemoFlow_'+str(index)
             child(process,'bpmn:sequenceFlow',{'id':identifier,'sourceRef':source[0],'targetRef':target[0]})
             edge=child(plane,'bpmndi:BPMNEdge',{'id':'Edge_'+identifier,'bpmnElement':identifier})
-            if source[2]!=target[2]:points=[(source[1]+110,source[2]+100),(target[1]+110,target[2])]
-            elif target[1]>source[1]:points=[(source[1]+220,source[2]+50),(target[1],target[2]+50)]
-            else:points=[(source[1],source[2]+50),(target[1]+220,target[2]+50)]
+            if source[2]!=target[2]:points=[(source[1]+110,source[2]+90),(target[1]+110,target[2])]
+            elif target[1]>source[1]:points=[(source[1]+220,source[2]+45),(target[1],target[2]+45)]
+            else:points=[(source[1],source[2]+45),(target[1]+220,target[2]+45)]
             for x,y in points:child(edge,'di:waypoint',{'x':str(x),'y':str(y)})
     return ET.tostring(definitions,encoding='unicode',xml_declaration=True)

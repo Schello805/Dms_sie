@@ -4,6 +4,14 @@ Lokales Dokumentenmanagement für das integrierte Managementsystem im Unternehme
 Planungsumfang: etwa 800 Benutzer, 30 Abteilungen und 1.000 Dokumente.
 Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
+## Release 0.13.1: Lesbare, zentrierte Prozessübersicht
+
+Die Landkarte wird anhand der sichtbaren Diagrammelemente eingepasst und zentriert.
+Die automatische Ansicht passt sich Größenwechseln an; unbrauchbare gespeicherte
+Kameraansichten werden verworfen. Eine kompakte gemeinsame Werkzeugzeile und eine
+Prozentanzeige mit 100-Prozent-Aktion lassen mehr Platz für das Diagramm.
+Die erzeugte Prozesslandkarte ist dichter angeordnet; gespeicherte BPMN-Inhalte bleiben erhalten.
+
 ## Release 0.13.0: Prozessschritte mit mehreren DMS-Dokumenten
 
 Jeder Schritt kann eine Kurzbeschreibung, einen Prozessverweis und mehrere Dokumente

@@ -150,6 +150,7 @@ class ProcessDemoTests(TestCase):
         self.assertTrue(any(edge.get('sourceRef')=='Process_'+by_code['DEMO-SIE-09'] and edge.get('targetRef')=='Process_'+by_code['DEMO-SIE-03'] for edge in flows))
         shapes=tree.findall('.//{http://www.omg.org/spec/DD/20100524/DC}Bounds')
         self.assertLessEqual(max(float(shape.get('x'))+float(shape.get('width')) for shape in shapes),1120)
+        self.assertLessEqual(max(float(shape.get('y'))+float(shape.get('height')) for shape in shapes),800)
         for node in roots:
             diagram=self.client.get(f'/processes/{node["id"]}/')
             self.assertEqual(diagram.status_code,200)
