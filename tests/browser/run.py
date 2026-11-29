@@ -123,6 +123,7 @@ with sync_playwright() as p:
    assert application_scale(reader)==catalog_scale,'Application chrome changes scale between documents and processes'
    reader.screenshot(path=str(artifacts/(device+'-process-landscape.png')),full_page=True)
    for title in titles:
+    expect(reader.locator('#bpmn-status')).to_have_text('Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht')
     if not reader.get_by_role('button',name=re.compile(re.escape(title))).count():
      reader.locator('#flow-find').fill(title)
      reader.locator('#flow-find-results').get_by_role('link',name=re.compile(re.escape(title))).click()
