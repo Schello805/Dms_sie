@@ -29,3 +29,8 @@ assert(at('a').y<at('b').y&&at('b').y<at('c').y&&at('b').y<at('d').y);
 assert.equal(at('c').y,at('d').y);
 assert.notEqual(at('c').x,at('d').x);
 console.log('Vertical ordering preserves branches and terminates with rework cycles.');
+
+const isolated={id:'isolated',type:'bpmn:Task',parent:{id:'process'},x:0,y:0,width:500,height:80};
+const grouped=verticalLayout([isolated,a,b,c,d,...links]);
+const lone=grouped.find(item=>item.shape===isolated);
+for(const item of grouped.filter(item=>item.shape!==isolated))assert(item.x>=lone.x+isolated.width+60,'Disconnected stream overlaps connected flow');

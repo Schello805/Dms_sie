@@ -41,7 +41,8 @@
   const rank=new Map(shapes.map(e=>[e.id,0])),degree=new Map(shapes.map(e=>[e.id,forward.filter(f=>f.target===e).length]));
   const queue=shapes.filter(e=>degree.get(e.id)===0);
   for(let i=0;i<queue.length;i++)for(const edge of forward.filter(f=>f.source===queue[i])){const id=edge.target.id;rank.set(id,Math.max(rank.get(id),rank.get(edge.source.id)+1));degree.set(id,degree.get(id)-1);if(!degree.get(id))queue.push(edge.target);}
-  const placed=new Set(),result=[];let column=240,loose=0;
+  const isolated=shapes.filter(shape=>!edges.some(edge=>edge.source===shape||edge.target===shape));
+  const placed=new Set(),result=[];let column=isolated.length?160+Math.max(...isolated.map(shape=>shape.width)):60,loose=0;
   for(const shape of shapes){
    if(placed.has(shape.id))continue;
    const component=[],pending=[shape];placed.add(shape.id);

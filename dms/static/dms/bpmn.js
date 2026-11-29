@@ -280,7 +280,7 @@
       const selection=editor.get('selection').get().filter(e=>!e.waypoints&&!e.labelTarget&&!e.host);
       const shapes=selection.length>1?selection:registry.getAll().filter(e=>e.parent===canvas.getRootElement()&&!e.waypoints&&!e.labelTarget&&!e.host);
       if(shapes.some(e=>e.parent!==shapes[0].parent)){status('Elemente derselben Ebene auswählen.',true);return;}
-      const ids=new Set(shapes.map(e=>e.id)),edges=registry.getAll().filter(e=>e.type==='bpmn:SequenceFlow'&&ids.has(e.source.id)&&ids.has(e.target.id));
+      const ids=new Set(shapes.map(e=>e.id)),edges=registry.getAll().filter(e=>e.waypoints&&(ids.has(e.source?.id)||ids.has(e.target?.id)));
       editor.get('commandStack').execute('ims.vertical',{positions:BpmnTools.verticalLayout([...shapes,...edges]),edges});
       document.querySelector('.flow-edit-menu').open=false;naturalView();status('Ablauf von oben nach unten angeordnet. Rückgängig ist möglich.');
     });
