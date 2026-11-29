@@ -8,7 +8,7 @@ Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
 Prozessschritt, Entscheidung, Start und Ende lassen sich mit gedrückter Maustaste aus
 der Formenleiste auf das Diagramm ziehen. Die vorhandene Bedienung per Formklick und
-anschließendem Platzieren bleibt für Touch und Tastatur verfügbar. Vorschau, Einrasten,
+anschließendem Platzieren bleibt als Alternative zum Ziehen verfügbar. Vorschau, Einrasten,
 Abbruch mit Escape und Rückgängig werden vom bestehenden BPMN-Modellierer übernommen.
 
 ## Release 0.12.1: Typische Industrieprozesse als Demo

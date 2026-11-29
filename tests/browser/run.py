@@ -129,6 +129,18 @@ with sync_playwright() as p:
    linked_process=qmb.locator('.flow-link-option strong').first.inner_text()
    qmb.locator('.flow-link-option').first.click()
    expect(qmb.locator('#flow-process-current')).to_have_text(linked_process)
+   if device=='desktop':
+    shapes=qmb.locator('.djs-shape:not(.djs-label)');before_count=shapes.count()
+    source=qmb.locator('[data-flow-shape="bpmn:Task"]').bounding_box()
+    target=qmb.locator('#bpmn-canvas').bounding_box()
+    for cancel in (True,False):
+     qmb.mouse.move(source['x']+source['width']/2,source['y']+source['height']/2)
+     qmb.mouse.down()
+     qmb.mouse.move(target['x']+450,target['y']+200,steps=20)
+     if cancel:qmb.keyboard.press('Escape')
+     else:qmb.mouse.move(10,10,steps=20)
+     qmb.mouse.up()
+     expect(shapes).to_have_count(before_count)
    for shape in ('bpmn:ExclusiveGateway','bpmn:StartEvent','bpmn:EndEvent'):
     shapes=qmb.locator('.djs-shape:not(.djs-label)');before_count=shapes.count()
     place_shape(qmb,shape,drag=device=='desktop')
