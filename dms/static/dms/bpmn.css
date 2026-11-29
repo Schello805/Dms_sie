@@ -115,3 +115,9 @@ body.flow-page{height:100dvh;min-height:0;overflow:hidden;display:flex;flex-dire
 
 /* Basic editing uses the fixed stencil and properties panels, never floating neighbours. */
 .bpmn-shell:not(.flow-advanced-tools) .djs-context-pad{display:none!important}
+
+.flow-stencils button[aria-pressed=true]{background:#cbe8ec;border-color:#167580;box-shadow:inset 0 0 0 1px #167580;font-weight:700}
+.bpmn-shell[data-input-mode=select] .djs-shape .djs-hit-all{cursor:move}
+.bpmn-shell[data-input-mode=pan] #bpmn-canvas{cursor:grab}
+.bpmn-shell:has(.flow-stencils) #bpmn-canvas{touch-action:none}
+.flow-mode-hint{margin:.1rem 0;font-size:.8rem;color:#315b68}.flow-mode-hint a{font-weight:700}

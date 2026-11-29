@@ -6,6 +6,42 @@
     const shell = byId('bpmn-shell'), dialog = byId('flow-link-picker');
     const stack = editor.get('commandStack'), registry = editor.get('elementRegistry');
     let ready = false, busy = false, picker = null, visible = 40;
+    let inputMode='select',touchShape=null;
+    const dragging=editor.get('dragging'),hand=editor.get('handTool');
+    const setMode=mode=>{
+      dragging.cancel();editor.get('toolManager').setActive(null);inputMode=mode;
+      byId('flow-select').setAttribute('aria-pressed',String(mode==='select'));
+      byId('flow-pan').setAttribute('aria-pressed',String(mode==='pan'));
+      shell.dataset.inputMode=mode;
+      if(mode==='pan')hand.activateHand(null,false,true);
+      status(mode==='pan'?'Ansicht verschieben: Ziehen bewegt den Bildausschnitt.':'Kästchen verschieben: direkt am Kästchen ziehen. Freie Fläche verschiebt die Ansicht.');
+    };
+    byId('flow-select').addEventListener('click',()=>{if(ready&&!busy)setMode('select');});
+    byId('flow-pan').addEventListener('click',()=>{if(ready&&!busy)setMode('pan');});
+    shell.dataset.inputMode='select';
+    // The native move service listens to mouse events. Route a touch beginning on a
+    // shape to the same service before the canvas touch recognizer starts panning.
+    byId('bpmn-canvas').addEventListener('touchstart',event=>{
+      if(!ready||busy||event.touches.length!==1)return;
+      if(inputMode==='pan'){hand.activateMove(event);event.preventDefault();event.stopImmediatePropagation();return;}
+      if(dragging.context())return;
+      const graphic=event.target.closest?.('.djs-element'),element=graphic&&registry.get(graphic.dataset.elementId);
+      const shape=element?.labelTarget||element;
+      if(!shape||shape.waypoints||!shape.parent||shape===editor.get('canvas').getRootElement())return;
+      touchShape=shape;shell.dataset.shapeDragging='true';
+      if(matchMedia('(max-width:900px)').matches){document.querySelector('.bpmn-properties').classList.remove('is-open');byId('flow-properties-toggle').setAttribute('aria-expanded','false');}
+      editor.get('selection').select(shape);
+      editor.get('move').start(event,shape);
+      if(dragging.context()?.prefix==='shape.move'){
+        dragging.hover({element:shape.parent,gfx:registry.getGraphics(shape.parent)});
+        event.preventDefault();event.stopImmediatePropagation();
+      }else{touchShape=null;delete shell.dataset.shapeDragging;}
+    },{capture:true,passive:false});
+    editor.on('shape.move.cleanup',event=>{
+      if(!touchShape)return;
+      const open=!event.context.delta;touchShape=null;delete shell.dataset.shapeDragging;
+      if(open)byId('bpmn-canvas').dispatchEvent(new CustomEvent('bpmn-touch-picked'));
+    });
     const items = kind => kind === 'PROCESS' ? config.processes : config.documents || [];
     const linkable = element => !!element && !element.waypoints && !element.labelTarget &&
       /^bpmn:.*(?:Task|Activity|Event|Gateway|SubProcess)$/.test(element.type);
@@ -29,7 +65,7 @@
         const element=selected;remove.addEventListener('click',()=>updateLink('DOCUMENT',BpmnTools.documentIds(element).filter(value=>value!==id),element));
         row.append(name,remove);list.append(row);
       }
-      for (const button of shell.querySelectorAll('[data-flow-shape],#flow-connect')) button.disabled = !ready || busy;
+      for (const button of shell.querySelectorAll('[data-flow-shape],#flow-connect,#flow-select,#flow-pan')) button.disabled = !ready || busy;
       byId('flow-delete').disabled=!ready||busy||!editor.get('selection').get().length;
       byId('flow-undo').disabled = !ready || busy || !stack.canUndo();
       byId('flow-redo').disabled = !ready || busy || !stack.canRedo();
@@ -136,12 +172,12 @@
         editor.get('create').start(event,shape);
         status('Auf der Zeichenfläche ablegen oder zum Platzieren klicken. Esc bricht ab.');
       };
-      button.addEventListener('dragstart',start);
-      button.addEventListener('click',start);
+      button.addEventListener('dragstart',event=>{if(inputMode==='pan')setMode('select');start(event);});
+      button.addEventListener('click',event=>{if(inputMode==='pan')setMode('select');start(event);});
     }
     byId('flow-connect').addEventListener('click',() => {
       if (!ready || busy) return;
-      editor.get('globalConnect').toggle();status('Ausgangsschritt und anschließend Ziel anklicken. Esc bricht ab.');
+      if(inputMode==='pan')setMode('select');editor.get('globalConnect').toggle();status('Ausgangsschritt und anschließend Ziel anklicken. Esc bricht ab.');
     });
     byId('flow-delete').addEventListener('click',()=>{if(ready&&!busy)editor.get('modeling').removeElements(editor.get('selection').get().slice());});
     byId('flow-undo').addEventListener('click',() => {if (!busy && stack.canUndo()) stack.undo();});

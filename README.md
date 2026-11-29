@@ -4,6 +4,14 @@ Lokales Dokumentenmanagement für das integrierte Managementsystem im Unternehme
 Planungsumfang: etwa 800 Benutzer, 30 Abteilungen und 1.000 Dokumente.
 Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
+## Release 0.15.1: Einzelne Kästchen mit Maus und Touch verschieben
+
+Im Editor sind „Kästchen verschieben“ und „Ansicht verschieben“ jetzt ausdrücklich
+umschaltbar. Ein Touchbeginn auf einem Kästchen verwendet im Auswahlmodus die
+Verschiebefunktion des BPMN-Modellierers, statt eine Ansichtsgeste auszulösen.
+Die seitlichen Eigenschaften öffnen sich während eines Touch-Ziehens nicht über
+dem Ziel. In der Lesefassung führt ein direkter Hinweis in die Bearbeitung.
+
 ## Release 0.15.0: Zusammenhängende Unternehmensstruktur
 
 Die Unternehmensübersicht beginnt mit Betrieb der Firma → Generieren von Umsatz →

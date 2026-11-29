@@ -243,6 +243,7 @@
     const setProperties = enabled => {properties.classList.toggle('is-open',enabled);byId('flow-properties-toggle').setAttribute('aria-expanded',String(enabled));};
     byId('flow-properties-toggle').addEventListener('click',()=>{setProperties(!properties.classList.contains('is-open'));document.querySelector('.flow-edit-menu').open=false;});
     byId('flow-properties-close').addEventListener('click',()=>setProperties(false));
+    byId('bpmn-canvas').addEventListener('bpmn-touch-picked',()=>{if(matchMedia('(max-width:900px)').matches)setProperties(true);});
     editor.on('commandStack.changed', () => {
       markDirty();annotate();
       if(selected && registry.get(selected.id)===selected){
@@ -292,7 +293,7 @@
     editor.on('selection.changed', event => {
       selected = event.newSelection.length === 1 ? (event.newSelection[0].labelTarget || event.newSelection[0]) : null;
       const usable = !!(selected && selected.businessObject && selected.type.startsWith('bpmn:'));
-      if(usable&&window.matchMedia('(max-width:900px)').matches)setProperties(true);
+      if(usable&&!byId('bpmn-shell').dataset.shapeDragging&&window.matchMedia('(max-width:900px)').matches)setProperties(true);
       byId('bpmn-name').disabled = !usable;byId('bpmn-description').disabled=!usable;byId('bpmn-description').value=usable?BpmnTools.description(selected):'';
       byId('bpmn-selection').textContent = usable ? selected.businessObject.name || 'BPMN-Element' : 'Element im Diagramm auswählen.';
       byId('bpmn-name').value = usable ? selected.businessObject.name || '' : '';

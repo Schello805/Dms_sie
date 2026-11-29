@@ -40,6 +40,62 @@ def assert_fitted(page):
    (right-left>=canvas.width*.7||bottom-top>=canvas.height*.7);
  }""",timeout=10000)
 
+def drag_touch(page,box,engine='chromium'):
+ x,y=box['x']+box['width']/2,box['y']+box['height']/2
+ if engine=='chromium':
+  session=page.context.new_cdp_session(page)
+  try:
+   session.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y}]})
+   for step in range(1,13):session.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+45*step/12,'y':y+35*step/12}]})
+   session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+  finally:session.detach()
+ else:
+  page.evaluate("""async ({x,y})=>{
+   const target=document.elementFromPoint(x,y);
+   const send=(type,px,py)=>{const point=new Touch({identifier:17,target,clientX:px,clientY:py,pageX:px+scrollX,pageY:py+scrollY});target.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,touches:type==='touchend'?[]:[point],targetTouches:type==='touchend'?[]:[point],changedTouches:[point]}));};
+   send('touchstart',x,y);
+   for(let step=1;step<=12;step++){send('touchmove',x+45*step/12,y+35*step/12);await new Promise(requestAnimationFrame);}
+   send('touchend',x+45,y+35);
+  }""",{'x':x,'y':y})
+
+
+def verify_box_drag(page,touch=False,engine='chromium'):
+ expect(page.locator('#flow-select')).to_be_enabled()
+ page.locator('#flow-select').click()
+ expect(page.locator('#flow-select')).to_have_attribute('aria-pressed','true')
+ shape=page.locator('.djs-shape .djs-hit-all').first
+ shape_id=shape.evaluate("el=>el.closest('.djs-element').dataset.elementId")
+ bounds="""()=>{const root=new DOMParser().parseFromString(JSON.parse(document.querySelector('#bpmn-config').textContent).xml,'text/xml');return Object.fromEntries([...root.getElementsByTagNameNS('*','BPMNShape')].map(shape=>{const bounds=shape.getElementsByTagNameNS('*','Bounds')[0];return [shape.getAttribute('bpmnElement'),['x','y'].map(key=>Number(bounds.getAttribute(key)))];}));}"""
+ original=page.evaluate(bounds)
+ camera=page.locator('#bpmn-canvas .viewport').get_attribute('transform')
+ box=shape.bounding_box()
+ if touch:drag_touch(page,box,engine)
+ else:
+  page.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2)
+  page.mouse.down();page.mouse.move(box['x']+box['width']/2+45,box['y']+box['height']/2+35,steps=12);page.mouse.up()
+ expect(page.locator('#bpmn-status')).to_have_text('Ungespeicherte Änderungen.')
+ assert page.locator('#bpmn-canvas .viewport').get_attribute('transform')==camera,'Dragging a box moved the entire viewport'
+ page.get_by_role('button',name='Arbeitsstand speichern',exact=True).click()
+ expect(page.locator('#bpmn-status')).to_have_text('Arbeitsstand gespeichert.')
+ page.reload();expect(page.locator('#flow-select')).to_be_enabled()
+ saved=page.evaluate(bounds)
+ assert saved[shape_id]!=original[shape_id],'Box position was not saved'
+ for identifier in original:
+  if identifier!=shape_id:assert saved[identifier]==original[identifier],'Neighbour moved with dragged box: '+identifier
+ page.locator('#flow-pan').click()
+ expect(page.locator('#flow-pan')).to_have_attribute('aria-pressed','true')
+ camera=page.locator('#bpmn-canvas .viewport').get_attribute('transform')
+ box=page.locator('.djs-shape .djs-hit-all').first.bounding_box()
+ if touch:drag_touch(page,box,engine)
+ else:
+  page.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2)
+  page.mouse.down();page.mouse.move(box['x']+box['width']/2+45,box['y']+box['height']/2+35,steps=12);page.mouse.up()
+ assert page.locator('#bpmn-canvas .viewport').get_attribute('transform')!=camera,'Explicit pan mode did not move the view'
+ expect(page.locator('#bpmn-status')).not_to_have_text('Ungespeicherte Änderungen.')
+ page.locator('#flow-select').click()
+ expect(page.locator('#flow-select')).to_have_attribute('aria-pressed','true')
+
+
 def open_tools(page):
  if page.locator('.flow-edit-menu').get_attribute('open') is None:page.locator('.flow-edit-menu>summary').click()
 
@@ -384,6 +440,10 @@ with sync_playwright() as p:
       expect(ipad.locator('#bpmn-actual')).to_have_text('100 %')
       ipad.get_by_role('button',name='Gesamtansicht',exact=True).click()
       assert_fitted(ipad)
+      login(ipad,'pruefer')
+      ipad.goto(base+'/processes/?edit=1')
+      verify_box_drag(ipad,touch=True,engine=engine)
+      ipad.screenshot(path=str(artifacts/(engine+'-ipad-box-drag.png')))
      finally:
       ipad_context.close()
       if engine=='webkit':ipad_browser.close()
@@ -396,23 +456,10 @@ with sync_playwright() as p:
     qmb.screenshot(path=str(artifacts/'desktop-industrial-maintenance.png'))
     qmb.goto(base+'/processes/')
     if qmb.locator('#flow-details').is_visible():qmb.locator('#flow-details-close').click()
-   if device=='desktop':
-    qmb.get_by_role('link',name='Diagramm bearbeiten',exact=True).click()
-    expect(qmb.locator('.flow-stencils')).to_be_visible()
-    expect(qmb.locator('[data-flow-shape="bpmn:ExclusiveGateway"]')).to_be_enabled()
-    shape=qmb.locator('.djs-shape .djs-hit-all').first
-    shape_id=shape.evaluate("el=>el.closest('.djs-element').dataset.elementId")
-    coordinates='''id=>{const root=new DOMParser().parseFromString(JSON.parse(document.querySelector('#bpmn-config').textContent).xml,'text/xml');const shape=[...root.getElementsByTagNameNS('*','BPMNShape')].find(el=>el.getAttribute('bpmnElement')===id);const bounds=shape.getElementsByTagNameNS('*','Bounds')[0];return ['x','y'].map(key=>Number(bounds.getAttribute(key)));}'''
-    original=qmb.evaluate(coordinates,shape_id)
-    box=shape.bounding_box();qmb.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2)
-    qmb.mouse.down();qmb.mouse.move(box['x']+box['width']/2+45,box['y']+box['height']/2+35,steps=12);qmb.mouse.up()
-    qmb.get_by_role('button',name='Arbeitsstand speichern',exact=True).click()
-    expect(qmb.locator('#bpmn-status')).to_have_text('Arbeitsstand gespeichert.')
-    qmb.reload();expect(qmb.locator('[data-flow-shape="bpmn:Task"]')).to_be_enabled()
-    saved=qmb.evaluate(coordinates,shape_id)
-    assert abs(saved[0]-original[0])>10 or abs(saved[1]-original[1])>10,'Landscape movement was not saved'
-    qmb.screenshot(path=str(artifacts/'desktop-landscape-editor.png'))
-    qmb.get_by_role('link',name='Lesefassung',exact=True).first.click()
+   qmb.get_by_role('link',name='Diagramm bearbeiten',exact=True).click()
+   verify_box_drag(qmb,touch=device=='tablet')
+   qmb.screenshot(path=str(artifacts/(device+'-landscape-box-drag.png')))
+   qmb.get_by_role('link',name='Lesefassung',exact=True).first.click()
    expect(qmb.get_by_role('button',name='Betrieb der Firma',exact=True)).to_be_visible()
    for title in ('Generieren von Umsatz','Verkauf von Vending-Automaten','Verkauf von RVM-Automaten','Service'):
     expect(qmb.get_by_role('button',name=title,exact=True)).to_be_visible()
