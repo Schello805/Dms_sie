@@ -19,3 +19,13 @@ assert.deepEqual(documentIds(a),['42','43']);
 assert.equal(description(a),'Arbeitsbeschreibung');
 assert(searchable(a,[],[{id:43,title:'AA-0043 Nacharbeit'}]).includes('nacharbeit'));
 assert(issues([a],[],[{id:42},{id:43,available:false}]).some(item=>item.text.includes('43')));
+
+const {verticalLayout}=require('../dms/static/dms/bpmn-tools.js');
+for(const item of [a,b,c,d])Object.assign(item,{parent:{id:'process'},x:0,y:0,width:100,height:80});
+const layout=verticalLayout([a,b,c,d,...links,edge('retry',d,a,'Erneut')]);
+const at=id=>layout.find(item=>item.shape.id===id);
+assert.equal(layout.length,4);
+assert(at('a').y<at('b').y&&at('b').y<at('c').y&&at('b').y<at('d').y);
+assert.equal(at('c').y,at('d').y);
+assert.notEqual(at('c').x,at('d').x);
+console.log('Vertical ordering preserves branches and terminates with rework cycles.');

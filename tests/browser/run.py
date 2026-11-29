@@ -37,7 +37,7 @@ def assert_fitted(page):
   if(!boxes.length)return false;
   const left=Math.min(...boxes.map(box=>box.left)),right=Math.max(...boxes.map(box=>box.right)),top=Math.min(...boxes.map(box=>box.top)),bottom=Math.max(...boxes.map(box=>box.bottom));
   return left>=canvas.left+8&&right<=canvas.right-8&&top>=canvas.top+8&&bottom<=canvas.bottom-8&&
-   right-left>=canvas.width*.7;
+   (right-left>=canvas.width*.7||bottom-top>=canvas.height*.7);
  }""",timeout=10000)
 
 def open_tools(page):
@@ -240,10 +240,17 @@ with sync_playwright() as p:
    qmb.locator('.flow-layout-menu summary').click()
    qmb.get_by_role('button',name='Alle Elemente dieser Ebene auswählen',exact=True).click()
    expect(qmb.locator('#bpmn-status')).to_have_text('2 Elemente ausgewählt.')
-   qmb.get_by_role('button',name='Gleiche Höhe',exact=True).click()
+   qmb.get_by_role('button',name='Gleiche Achse',exact=True).click()
    start_box=qmb.locator('[data-element-id="StartEvent_IMS"] .djs-hit-all').bounding_box()
    task_box=qmb.locator('.djs-shape[data-element-id^="Activity_"] .djs-hit-all').bounding_box()
-   assert abs(start_box['y']+start_box['height']/2-task_box['y']-task_box['height']/2)<2,'Align selection failed'
+   assert abs(start_box['x']+start_box['width']/2-task_box['x']-task_box['width']/2)<2,'Align selection failed'
+   open_tools(qmb)
+   if not qmb.locator('.flow-layout-menu').get_attribute('open'):qmb.locator('.flow-layout-menu summary').click()
+   qmb.get_by_role('button',name='Von oben nach unten anordnen',exact=True).click()
+   expect(qmb.locator('#bpmn-status')).to_contain_text('von oben nach unten angeordnet')
+   start_box=qmb.locator('[data-element-id="StartEvent_IMS"] .djs-hit-all').bounding_box()
+   task_box=qmb.locator('.djs-shape[data-element-id^="Activity_"] .djs-hit-all').bounding_box()
+   assert start_box['y']+start_box['height']<task_box['y'],'Vertical flow did not place successor below start'
    qmb.get_by_role('button',name='Arbeitsstand speichern',exact=True).click()
    expect(qmb.locator('#bpmn-status')).to_have_text('Arbeitsstand gespeichert.')
    qmb.locator('.bpmn-export-menu summary').click()
@@ -354,7 +361,7 @@ with sync_playwright() as p:
       assert_fitted(ipad)
       # Pagehide first stores the genuine state; poison it on a different same-origin page.
       ipad.goto(base+'/help/')
-      key=ipad.evaluate("Object.keys(sessionStorage).find(key=>key.startsWith('ims-flow:v2:')&&key.endsWith(':wide'))")
+      key=ipad.evaluate("Object.keys(sessionStorage).find(key=>key.startsWith('ims-flow:v2:')&&key.endsWith(':single'))")
       assert key,'No persisted diagram camera'
       ipad.evaluate('(key)=>sessionStorage.setItem(key,JSON.stringify({mode:"manual",x:100000,y:100000,zoom:.05}))',key)
       ipad.goto(base+'/processes/')
@@ -377,6 +384,18 @@ with sync_playwright() as p:
     qmb.screenshot(path=str(artifacts/'desktop-industrial-maintenance.png'))
     qmb.goto(base+'/processes/')
     if qmb.locator('#flow-details').is_visible():qmb.locator('#flow-details-close').click()
+   if device=='desktop':
+    qmb.get_by_role('link',name='Diagramm bearbeiten',exact=True).click()
+    expect(qmb.locator('.flow-stencils')).to_be_visible()
+    expect(qmb.locator('[data-flow-shape="bpmn:ExclusiveGateway"]')).to_be_enabled()
+    shape=qmb.locator('.djs-shape .djs-hit-all').first
+    box=shape.bounding_box();qmb.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2)
+    qmb.mouse.down();qmb.mouse.move(box['x']+box['width']/2+45,box['y']+box['height']/2+35,steps=12);qmb.mouse.up()
+    qmb.get_by_role('button',name='Arbeitsstand speichern',exact=True).click()
+    expect(qmb.locator('#bpmn-status')).to_have_text('Arbeitsstand gespeichert.')
+    qmb.reload();expect(qmb.locator('.flow-stencils')).to_be_visible()
+    qmb.screenshot(path=str(artifacts/'desktop-landscape-editor.png'))
+    qmb.get_by_role('link',name='Lesefassung',exact=True).first.click()
    demo_link=qmb.get_by_role('button',name=re.compile('Automaten fertigen und prüfen'))
    expect(demo_link).to_be_visible()
    qmb.get_by_role('button',name='Gesamtansicht',exact=True).click()

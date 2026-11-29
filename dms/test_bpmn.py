@@ -215,3 +215,36 @@ class BpmnTests(TestCase):
         self.assertEqual(s.query(query,[document]),[])
         self.assertEqual(bpmn.save(self.reviewer,process,xml,0,True),1)
         self.assertTrue(s.query(query,[document]))
+
+    def test_landscape_is_editable_versioned_and_access_controlled(self):
+        self.enable_runtime_role()
+        process=self.root()
+        self.client.force_login(self.reviewer)
+        page=self.client.get('/processes/?edit=1')
+        self.assertTrue(page.context['config']['edit'])
+        self.assertContains(page,'data-flow-shape="bpmn:ExclusiveGateway"')
+        xml=page.context['config']['xml']
+        self.assertIn('IMS-PROCESS-ID:'+str(process),xml)
+        response=self.client.post('/processes/',{'xml':xml,'expected':0,'publish':False},content_type='application/json')
+        self.assertEqual(response.status_code,200)
+        changed=xml.replace('BPMN Prozess','Eigene Position')
+        self.assertEqual(bpmn.save(self.reviewer,None,changed,1,True),2)
+        self.client.logout()
+        self.assertContains(self.client.get('/processes/'),'Eigene Position')
+        self.assertNotContains(self.client.get('/processes/?edit=1'),'modeler.js')
+        self.assertEqual(self.client.get('/processes/bpmn/documents/').status_code,403)
+        for user in (self.reader,self.author,self.approver):
+            with self.assertRaises(PermissionDenied):bpmn.save(user,None,xml,2,True)
+        with self.assertRaises(ValidationError):bpmn.save(self.reviewer,None,xml,1,True)
+        self.assertEqual(len(s.query('SELECT * FROM process_bpmn WHERE process_id IS NULL')),1)
+        with self.assertRaises(DatabaseError),transaction.atomic():s.query('DELETE FROM process_bpmn_revisions WHERE process_id IS NULL')
+        processes.save(self.reviewer,process,None,'BPMN',dict(title='BPMN Prozess',description='Beschreibung',owner_id=s.actor(self.author)),False,False,'')
+        self.assertNotContains(self.client.get('/processes/'),'Eigene Position')
+
+    def test_landscape_publication_requires_released_documents(self):
+        self.enable_runtime_role()
+        document=s.get_version(self.author,self.vid)[1]['document_id']
+        xml=bpmn.EMPTY.replace('name="Start"/>',f'name="Start"><bpmn:documentation>IMS-DOCUMENT-ID:{document}</bpmn:documentation></bpmn:startEvent>')
+        bpmn.save(self.reviewer,None,xml,0,False)
+        with self.assertRaises(ValidationError):bpmn.save(self.reviewer,None,xml,1,True)
+        self.assertEqual(s.query('SELECT live_xml FROM process_bpmn WHERE process_id IS NULL')[0]['live_xml'],None)

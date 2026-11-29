@@ -96,6 +96,31 @@ def build(node, children):
         flow('Flow_End','Record','End')
         flow('Flow_No','Decision','Rework','Nein',[(685,200),(685,385),(590,385)])
         flow('Flow_Retry','Rework','Work','Erneut prüfen',[(500,340),(500,220)])
+    # Rotate the editorial left-to-right recipe into a vertical flow while retaining
+    # upright task rectangles and genuine diamond gateways. Endpoint docking is adjusted.
+    visuals=plane.findall('{'+bpmn.DI+'}BPMNShape')
+    new_bounds={}
+    for visual in visuals:
+        box=visual.find('{'+NS['dc']+'}Bounds');x,y,w,h=[float(box.get(k)) for k in ('x','y','width','height')]
+        nx,ny=y+h/2-w/2,x+w/2-h/2
+        box.set('x',str(nx+100));box.set('y',str(ny));new_bounds[visual.get('bpmnElement')]=(nx+100,ny,w,h)
+        label=visual.find('{'+bpmn.DI+'}BPMNLabel')
+        if label is not None:
+            lb=label.find('{'+NS['dc']+'}Bounds');lb.set('x',str(nx+w+112));lb.set('y',str(ny));
+    flow_by_id={item.get('id'):item for item in process.findall('{'+bpmn.BPMN+'}sequenceFlow')}
+    for edge in plane.findall('{'+bpmn.DI+'}BPMNEdge'):
+        waypoints=edge.findall('{'+NS['di']+'}waypoint')
+        for point in waypoints:
+            x,y=float(point.get('x')),float(point.get('y'));point.set('x',str(y+100));point.set('y',str(x))
+        flow_item=flow_by_id[edge.get('bpmnElement')]
+        for point,key in [(waypoints[0],'sourceRef'),(waypoints[-1],'targetRef')]:
+            identifier=flow_item.get(key);ox,oy,ow,oh=bounds[identifier];nx,ny,w,h=new_bounds[identifier]
+            # Map the old side point's normalized coordinates onto the new rectangle.
+            oldx=float(point.get('y'));oldy=float(point.get('x'))-100
+            point.set('x',str(nx+(oldy-oy)/oh*w));point.set('y',str(ny+(oldx-ox)/ow*h))
+        label=edge.find('{'+bpmn.DI+'}BPMNLabel')
+        if label is not None:
+            lb=label.find('{'+NS['dc']+'}Bounds');x,y=float(lb.get('x')),float(lb.get('y'));lb.set('x',str(y+100));lb.set('y',str(x))
     return ET.tostring(definitions,encoding='unicode',xml_declaration=True)
 
 

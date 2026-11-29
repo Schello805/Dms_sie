@@ -27,7 +27,6 @@ def diagram(request,target=None):
     nodes=processes.nodes(manager,target)
     current=next((node for node in nodes if node['id']==target),None)
     if target is not None and current is None:raise Http404
-    if target is None and request.method=='POST':return JsonResponse({'error':'Bitte einen Prozess auswählen.'},status=405)
     if request.method=='POST':
         if len(request.body)>bpmn.MAX_BYTES*6+65536:return JsonResponse({'error':'Datei ist zu groß.'},status=413)
         try:
@@ -38,11 +37,11 @@ def diagram(request,target=None):
         except (ValueError,UnicodeDecodeError):return JsonResponse({'error':'Ungültige JSON-Anfrage.'},status=400)
         except ValidationError as error:return JsonResponse({'error':' '.join(error.messages)},status=409)
         return JsonResponse({'version':version,'message':'Diagramm veröffentlicht.' if data['publish'] else 'Arbeitsstand gespeichert.'})
-    edit=bool(target and manager and request.GET.get('edit')=='1')
-    rows=s.query('SELECT * FROM process_bpmn WHERE process_id=%s',[target])
+    edit=bool(manager and request.GET.get('edit')=='1')
+    rows=s.query('SELECT * FROM process_bpmn WHERE process_id IS NOT DISTINCT FROM %s',[target])
     model=rows[0] if rows else None
     xml=(model['draft_xml'] if edit else model['live_xml']) if model else None
-    history=s.query('SELECT r.revision,r.published_at,u.display_name FROM process_bpmn_revisions r JOIN users u ON u.id=r.actor_id WHERE process_id=%s ORDER BY revision DESC',[target]) if manager else []
+    history=s.query('SELECT r.revision,r.published_at,u.display_name FROM process_bpmn_revisions r JOIN users u ON u.id=r.actor_id WHERE process_id IS NOT DISTINCT FROM %s ORDER BY revision DESC',[target]) if manager else []
     by_id={node['id']:node for node in nodes}
     choices=[{'id':node['id'],'title':node['code']+' · '+node['data']['title'],'info_url':reverse('process_step_info',args=[node['id']]),'available':all(by_id[identifier]['active'] and by_id[identifier]['live'] is not None for identifier in node['path']),'level':node['label'],'description':node['data'].get('description','')[:1200],'url':reverse('process_detail',args=[node['id']])} for node in nodes if node['id']!=target]
     crumbs=[by_id[identifier] for identifier in current['path'] if identifier in by_id] if current else []
@@ -51,10 +50,10 @@ def diagram(request,target=None):
     if search:children=[node for node in processes.nodes(manager,None,search) if node['search_match']]
     demo_state=process_demo.state()
     navigation=not xml and not edit
-    map_layouts=None
-    if navigation:
-        map_layouts={mode:process_map.build(children,industrial=demo_state['industrial'],columns=columns) for mode,columns in [('compact',4),('wide',6)]} if children else None
-        xml=map_layouts['compact'] if map_layouts else ''
+    if not xml and children:
+        xml=process_map.build(children,industrial=demo_state['industrial'])
+    if target is None and xml and not edit:
+        xml=process_map.visible_xml(xml,{node['id'] for node in nodes})
     document_ids=None if edit else set(re.findall(r'IMS-DOCUMENT-ID:(\d+)',xml or ''))
     document_ids=[int(identifier) for identifier in document_ids if len(identifier)<=19 and 0<int(identifier)<=9223372036854775807] if document_ids is not None else None
     uid=s.actor(request.user) if request.user.is_authenticated else None
@@ -65,7 +64,7 @@ def diagram(request,target=None):
         owner=owners[0]['display_name'] if owners else 'Nicht zugeordnet'
         linked_documents=s.query('''SELECT d.number,v.title,l.kind_slug,l.number_slug FROM documents d JOIN document_versions v ON v.id=current_release(d.id) JOIN document_links l ON l.document_id=d.id WHERE d.id=ANY(%s::bigint[]) AND ((NOT d.login_required) OR can_read_version(%s,v.id)) ORDER BY d.number''',[current['data'].get('documents',[]),uid])
         references=s.query('SELECT s.name,s.edition,r.reference,r.label FROM standard_references r JOIN standards s ON s.id=r.standard_id WHERE r.id=ANY(%s::bigint[]) ORDER BY s.name,r.reference',[current['data'].get('references',[])])
-    config={'xml':xml or (bpmn.EMPTY if edit else ''),'edit':edit,'expected':model['edit_version'] if model else 0,'processes':choices,'documents':document_choices,'url':reverse('process_bpmn',args=[target]) if target else request.path,'code':current['code'] if current else 'Prozesslandkarte','parent_url':reverse('process_detail',args=[current['parent_id']]) if current and current['parent_id'] else reverse('processes'),'navigation':navigation,'mapLayouts':map_layouts,'stateKey':str(target or 'map'),'documents_url':reverse('process_bpmn_documents',args=[target]) if edit else None,'upload_url':reverse('create')+'?process_upload=1' if edit else None}
+    config={'xml':xml or (bpmn.EMPTY if edit else ''),'edit':edit,'expected':model['edit_version'] if model else 0,'processes':choices,'documents':document_choices,'url':reverse('process_bpmn',args=[target]) if target else request.path,'code':current['code'] if current else 'Prozesslandkarte','parent_url':reverse('process_detail',args=[current['parent_id']]) if current and current['parent_id'] else reverse('processes'),'navigation':navigation,'stateKey':str(target or 'map'),'documents_url':reverse('process_bpmn_documents',args=[target]) if edit and target else reverse('process_map_documents') if edit else None,'upload_url':reverse('create')+'?process_upload=1' if edit else None}
     return render(request,'dms/bpmn.html',{'owner':owner,'search':search,'demo_state':demo_state,'documents':linked_documents,'references':references,'crumbs':crumbs,'current':current,'manager':manager,'edit':edit,'config':config,'history':history,'has_draft':bool(model and model['draft_xml']!=model['live_xml']),'revision':model['revision'] if model else 0})
 
 
@@ -91,8 +90,8 @@ def step_info(request,target):
 
 
 @require_safe
-def documents(request,target):
+def documents(request,target=None):
     require_qmb(request.user)
-    if not any(node['id']==target for node in processes.nodes(True,target)):
+    if target is not None and not any(node['id']==target for node in processes.nodes(True,target)):
         raise Http404
     return JsonResponse({'documents':bpmn_documents.choices(request.user,drafts=True)})

@@ -85,6 +85,7 @@ urlpatterns = [
     path('login/', auth.DMSLoginView.as_view(), name='login'),
     path('logout/', auth.DMSLogoutView.as_view(), name='logout'),
     path('processes/<int:target>/bpmn/documents/', bpmn_views.documents, name='process_bpmn_documents'),
+    path('processes/bpmn/documents/', bpmn_views.documents, name='process_map_documents'),
     path('new/', views.create, name='create'),
     path('versions/<int:version_id>/', views.detail, name='detail'),
     path('versions/<int:version_id>/action/', views.action, name='action')]

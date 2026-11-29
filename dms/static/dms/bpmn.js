@@ -2,9 +2,6 @@
 (() => {
   'use strict';
   const config = JSON.parse(document.getElementById('bpmn-config').textContent);
-  const preferredMapLayout=()=>innerWidth>=1000&&innerWidth/innerHeight>=1.2?'wide':'compact';
-  let activeMapLayout=config.mapLayouts?preferredMapLayout():'single';
-  if(config.mapLayouts)config.xml=config.mapLayouts[activeMapLayout];
   const byId = id => document.getElementById(id);
   const status = (text, error = false) => {
     byId('bpmn-status').textContent = text;
@@ -15,7 +12,7 @@
   const editor = new BpmnJS({container:'#bpmn-canvas',textRenderer:{defaultStyle:{fontFamily:'Arial, sans-serif',fontSize:15},externalStyle:{fontSize:13}},bpmnRenderer:{defaultFillColor:'#f7fbfc',defaultStrokeColor:'#386c79',defaultLabelColor:'#173b49'},additionalModules:[{translate:['value',translate]}]});
   let ready = false, dirty = false, busy = false, generation = 0, selected = null;
   let viewMode='fit',applyingView=false;
-  const buttons = ['bpmn-save','bpmn-publish','bpmn-export','bpmn-svg','bpmn-fit','bpmn-zoom-in','bpmn-zoom-out','bpmn-actual','bpmn-check','bpmn-align','bpmn-size','bpmn-space','bpmn-select-all'];
+  const buttons = ['bpmn-save','bpmn-publish','bpmn-export','bpmn-svg','bpmn-fit','bpmn-zoom-in','bpmn-zoom-out','bpmn-actual','bpmn-check','bpmn-align','bpmn-size','bpmn-space','bpmn-vertical','bpmn-select-all'];
   const refresh = () => {buttons.forEach(id => {if (byId(id)) byId(id).disabled = !ready || busy;});byId('bpmn-canvas').dispatchEvent(new CustomEvent('bpmn-state',{detail:{ready,busy}}));};
   const markDirty = () => {dirty = true; generation++; status('Ungespeicherte Änderungen.');};
   const download = (data, extension, type) => {
@@ -28,7 +25,7 @@
     if (busy) return;
     busy = true; refresh();
     try {await callback();} catch (error) {status(error.message || 'Aktion fehlgeschlagen. Bitte den Stand exportieren und erneut versuchen.', true);}
-    finally {busy = false; refresh();if(config.mapLayouts)requestAnimationFrame(resizeWorkspace);}
+    finally {busy = false; refresh();}
   };
   const canvas = editor.get('canvas');
   const diagramBounds=()=>BpmnViewport.bounds(editor.get('elementRegistry').getAll().filter(element=>element!==canvas.getRootElement()&&canvas.findRoot(element)===canvas.getRootElement()));
@@ -49,7 +46,6 @@
     shell.style.setProperty('--flow-menu-height',Math.max(80,shell.clientHeight-toolbar.offsetHeight-20)+'px');
     const width=byId('bpmn-canvas').clientWidth,height=byId('bpmn-canvas').clientHeight;
     if(width<1||height<1)return;
-    if(ready&&!busy&&config.mapLayouts&&preferredMapLayout()!==activeMapLayout){changeMapLayout(preferredMapLayout());return;}
     if(!workspaceSize||workspaceSize.width!==width||workspaceSize.height!==height){
       const actual=canvas.viewbox(false),saved={x:actual.x+(workspaceSize?.width||width)/actual.scale/2,y:actual.y+(workspaceSize?.height||height)/actual.scale/2,zoom:actual.scale};
       workspaceSize={width,height};canvas.resized();
@@ -92,9 +88,9 @@
   };
   const registry = editor.get('elementRegistry');
   let readerSelected = null, restoring = true, detailsRequest = null;
-  let fingerprint=0;for(const char of (config.mapLayouts?.compact||config.xml))fingerprint=((fingerprint*31)^char.charCodeAt(0))|0;
+  let fingerprint=0;for(const char of config.xml)fingerprint=((fingerprint*31)^char.charCodeAt(0))|0;
   const statePrefix = 'ims-flow:v2:' + document.body.dataset.account + ':';
-  const stateKey = () => statePrefix + config.stateKey + ':' + config.edit + ':' + fingerprint+':'+activeMapLayout;
+  const stateKey = () => statePrefix + config.stateKey + ':' + config.edit + ':' + fingerprint+':single';
   const persist = () => {
     if (!ready || restoring || config.edit) return;
     const box = canvas.viewbox();
@@ -242,16 +238,6 @@
       }
     }
   };
-  const changeMapLayout=layout=>run(async()=>{
-    persist();const previousSelection=readerSelected;
-    ready=false;restoring=true;refresh();
-    try{
-      activeMapLayout=layout;config.xml=config.mapLayouts[layout];
-      await editor.importXML(config.xml);
-      ready=true;naturalView();annotate();
-      if(previousSelection&&registry.get(previousSelection))openElement(registry.get(previousSelection));
-    }finally{restoring=false;ready=true;}
-  });
   if (config.edit) {
     const properties=document.querySelector('.bpmn-properties');
     const setProperties = enabled => {properties.classList.toggle('is-open',enabled);byId('flow-properties-toggle').setAttribute('aria-expanded',String(enabled));};
@@ -281,10 +267,23 @@
     for(const id of ['bpmn-check','bpmn-align','bpmn-size','bpmn-space','bpmn-new'])byId(id).addEventListener('click',()=>{document.querySelector('.flow-edit-menu').open=false;});
     byId('bpmn-canvas').addEventListener('pointerdown',()=>{document.querySelector('.flow-edit-menu').open=false;});
     byId('bpmn-select-all').addEventListener('click',()=>{const shapes=registry.getAll().filter(e=>e.parent===canvas.getRootElement()&&!e.waypoints&&!e.labelTarget&&!e.host);editor.get('selection').select(shapes);status(shapes.length+' Elemente ausgewählt.');});
-    byId('bpmn-align').addEventListener('click',()=>{const shapes=layoutSelection(2);if(shapes)editor.get('alignElements').trigger(shapes,'middle');});
-    byId('bpmn-space').addEventListener('click',()=>{const shapes=layoutSelection(3);if(shapes)editor.get('distributeElements').trigger(shapes,'horizontal');});
+    byId('bpmn-align').addEventListener('click',()=>{const shapes=layoutSelection(2);if(shapes)editor.get('alignElements').trigger(shapes,'center');});
+    byId('bpmn-space').addEventListener('click',()=>{const shapes=layoutSelection(3);if(shapes)editor.get('distributeElements').trigger(shapes,'vertical');});
     function ResizeGroup(modeling){this.preExecute=context=>{for(const shape of context.shapes)modeling.resizeShape(shape,{x:shape.x,y:shape.y,width:context.width,height:context.height});};this.execute=()=>{};this.revert=()=>{};}
     ResizeGroup.$inject=['modeling'];editor.get('commandStack').registerHandler('ims.resize',ResizeGroup);
+    function VerticalGroup(modeling){this.preExecute=context=>{
+      for(const item of context.positions)modeling.moveShape(item.shape,{x:item.x-item.shape.x,y:item.y-item.shape.y},item.shape.parent,{layout:false});
+      for(const edge of context.edges)modeling.layoutConnection(edge,{preferredLayouts:['v:v']});
+    };this.execute=()=>{};this.revert=()=>{};}
+    VerticalGroup.$inject=['modeling'];editor.get('commandStack').registerHandler('ims.vertical',VerticalGroup);
+    byId('bpmn-vertical').addEventListener('click',()=>{
+      const selection=editor.get('selection').get().filter(e=>!e.waypoints&&!e.labelTarget&&!e.host);
+      const shapes=selection.length>1?selection:registry.getAll().filter(e=>e.parent===canvas.getRootElement()&&!e.waypoints&&!e.labelTarget&&!e.host);
+      if(shapes.some(e=>e.parent!==shapes[0].parent)){status('Elemente derselben Ebene auswählen.',true);return;}
+      const ids=new Set(shapes.map(e=>e.id)),edges=registry.getAll().filter(e=>e.type==='bpmn:SequenceFlow'&&ids.has(e.source.id)&&ids.has(e.target.id));
+      editor.get('commandStack').execute('ims.vertical',{positions:BpmnTools.verticalLayout([...shapes,...edges]),edges});
+      document.querySelector('.flow-edit-menu').open=false;naturalView();status('Ablauf von oben nach unten angeordnet. Rückgängig ist möglich.');
+    });
     byId('bpmn-size').addEventListener('click',()=>{
       const shapes=layoutSelection(2);if(!shapes)return;
       if(shapes.some(e=>!(/Task$/.test(e.type)||e.type==='bpmn:CallActivity'))){status('Gleiche Größe ist für Aufgaben und aufgerufene Prozesse verfügbar.',true);return;}

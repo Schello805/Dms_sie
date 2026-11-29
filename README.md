@@ -4,6 +4,16 @@ Lokales Dokumentenmanagement für das integrierte Managementsystem im Unternehme
 Planungsumfang: etwa 800 Benutzer, 30 Abteilungen und 1.000 Dokumente.
 Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
+## Release 0.14.0: Bearbeitbare Prozesslandkarte und vertikale Abläufe
+
+Der QMB öffnet die Landkarte und jeden Prozess direkt über „Diagramm bearbeiten“.
+Die sichtbare Formenleiste enthält Prozessschritt, Entscheidung als Raute, Start und Ende.
+Kästchen sind verschiebbar; Verknüpfungen und Positionen werden als Arbeitsstand oder
+unveränderliche Veröffentlichung gespeichert. Unter Werkzeuge → Ausrichten lässt sich
+auch ein bestehender Ablauf von oben nach unten anordnen und bei Bedarf rückgängig machen.
+Neue automatisch erzeugte Landkarten und neue Demodiagramme verlaufen vertikal.
+Bestehende eigene Zeichnungen werden nicht automatisch überschrieben.
+
 ## Release 0.13.1: Lesbare, zentrierte Prozessübersicht
 
 Die Landkarte wird anhand der sichtbaren Diagrammelemente eingepasst und zentriert.
