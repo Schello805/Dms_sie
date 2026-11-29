@@ -53,6 +53,9 @@ jobs:
           node --check dms/static/dms/catalog.js
           node tests/test_catalog_live.cjs
           python -m unittest discover -s tests -p test_backup_copy.py -v
+      - name: Retry package downloads using the runner's regional mirrors
+        run: |
+          echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80ims-ci-retries
       - name: OCR dependencies and integration
         run: |
           sudo apt-get update
@@ -104,22 +107,9 @@ jobs:
         run: |
           python scripts/ci_prepare.py
           python manage.py profile_catalog leser > catalog-profile.json
-      - name: Use official HTTPS Ubuntu package mirrors on the CI runner
+      - name: Retry package downloads using the runner's regional mirrors
         run: |
-          cat > /tmp/ims-ubuntu.sources <<'EOF'
-          Types: deb
-          URIs: https://archive.ubuntu.com/ubuntu
-          Suites: noble noble-updates noble-backports
-          Components: main restricted universe multiverse
-          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
-
-          Types: deb
-          URIs: https://security.ubuntu.com/ubuntu
-          Suites: noble-security
-          Components: main restricted universe multiverse
-          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
-          EOF
-          sudo install -m 0644 /tmp/ims-ubuntu.sources /etc/apt/sources.list.d/ubuntu.sources
+          echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80ims-ci-retries
       - name: Install browser on CI runner
         run: python -m playwright install --with-deps chromium
       - name: Browser tests with restricted runtime role
