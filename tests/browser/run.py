@@ -41,6 +41,8 @@ def place_shape(page,shape,drag=False):
   page.mouse.down()
   page.mouse.move(target['x']+450,target['y']+200,steps=20)
   page.mouse.up()
+  # diagram-js 18.31.0 traps the next canvas click for 400 ms after a drag.
+  page.wait_for_timeout(450)
  else:
   button.click()
   page.locator('#bpmn-canvas').click(position={'x':450,'y':200})
@@ -140,6 +142,7 @@ with sync_playwright() as p:
      if cancel:qmb.keyboard.press('Escape')
      else:qmb.mouse.move(10,10,steps=20)
      qmb.mouse.up()
+     qmb.wait_for_timeout(450)  # Let the bundled modeler's drag click guard expire.
      expect(shapes).to_have_count(before_count)
    for shape in ('bpmn:ExclusiveGateway','bpmn:StartEvent','bpmn:EndEvent'):
     shapes=qmb.locator('.djs-shape:not(.djs-label)');before_count=shapes.count()
