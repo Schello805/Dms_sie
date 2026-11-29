@@ -142,7 +142,7 @@
     let dx=0,dy=0;
     if(node.right>right-12||node.left<area.left+12)dx=(node.left+node.right-area.left-right)/2/box.scale;
     if(node.bottom>bottom-12||node.top<area.top+12)dy=(node.top+node.bottom-area.top-bottom)/2/box.scale;
-    if(dx||dy)canvas.viewbox({x:box.x+dx,y:box.y+dy,width:box.width,height:box.height});
+    if(dx||dy)view({x:box.x+dx,y:box.y+dy,width:box.width,height:box.height});
   };
   if(byId('flow-info-open'))byId('flow-info-open').addEventListener('click',()=>byId('flow-info').showModal());
   if(byId('flow-info-close'))byId('flow-info-close').addEventListener('click',()=>byId('flow-info').close());
