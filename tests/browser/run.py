@@ -245,7 +245,7 @@ with sync_playwright() as p:
    task_box=qmb.locator('.djs-shape[data-element-id^="Activity_"] .djs-hit-all').bounding_box()
    assert abs(start_box['x']+start_box['width']/2-task_box['x']-task_box['width']/2)<2,'Align selection failed'
    open_tools(qmb)
-   if not qmb.locator('.flow-layout-menu').get_attribute('open'):qmb.locator('.flow-layout-menu summary').click()
+   if qmb.locator('.flow-layout-menu').get_attribute('open') is None:qmb.locator('.flow-layout-menu summary').click()
    qmb.get_by_role('button',name='Von oben nach unten anordnen',exact=True).click()
    expect(qmb.locator('#bpmn-status')).to_contain_text('von oben nach unten angeordnet')
    start_box=qmb.locator('[data-element-id="StartEvent_IMS"] .djs-hit-all').bounding_box()

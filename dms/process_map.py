@@ -58,7 +58,7 @@ def visible_xml(content,visible_processes):
     for element in root.iter():
         for doc in element.findall('{'+bpmn.BPMN+'}documentation'):
             text=doc.text or ''
-            if text.startswith('IMS-PROCESS-ID:') and text[15:].isdigit() and int(text[15:]) not in visible_processes:
+            if text.startswith('IMS-PROCESS-ID:') and (not text[15:].isdigit() or len(text[15:])>19 or int(text[15:]) not in visible_processes):
                 removed.add(element.get('id'))
     for element in root.iter():
         if element.tag=='{'+bpmn.BPMN+'}sequenceFlow' and (element.get('sourceRef') in removed or element.get('targetRef') in removed):removed.add(element.get('id'))
