@@ -1,0 +1,1 @@
+{% extends 'dms/base.html' %}{% block body_class %}upload-embedded{% endblock %}{% block content %}<h1>Dokument gespeichert</h1><p>Das Dokument ist im DMS gespeichert. Die Prozessauswahl wird aktualisiert.</p>{{ uploaded_document|json_script:'process-upload-result' }}<script src="{% url 'ui_asset' 'bpmn-upload.js' %}" defer></script>{% endblock %}

@@ -52,6 +52,8 @@ def save(user,target,xml,expected,publish,reason=''):
         with transaction.atomic():
             return s.query('SELECT save_process_bpmn(%s,%s,%s,%s,%s,%s) AS version',[actor,target,xml,expected,publish,reason])[0]['version']
     except DatabaseError as error:
+        if 'BPMN_DOCUMENTS_NOT_RELEASED' in str(error):
+            raise ValidationError('Veröffentlichung blockiert: Alle verknüpften Dokumente benötigen eine aktive, zugängliche freigegebene Fassung. Arbeitsstand speichern ist weiterhin möglich.') from error
         if getattr(error.__cause__,'sqlstate',None) in ('P0001','P0002'):
             raise ValidationError('Diagramm nicht gespeichert. Bei parallelen Änderungen Seite neu laden und vorher den eigenen Stand exportieren. Zum Veröffentlichen müssen der Prozess und alle übergeordneten Ebenen aktiv und veröffentlicht sein.') from error
         raise

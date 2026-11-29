@@ -11,14 +11,23 @@
       /^bpmn:.*(?:Task|Activity|Event|Gateway|SubProcess)$/.test(element.type);
     const title = (element, kind) => {
       const id = BpmnTools.linkIds(element)[kind];
-      if (!id) return kind === 'PROCESS' ? 'Kein Prozess verknüpft.' : 'Kein Dokument verknüpft.';
+      if (!id) return 'Kein Prozess verknüpft.';
       return items(kind).find(item => String(item.id) === id)?.title || 'Nicht mehr verfügbare Verknüpfung (ID ' + id + ')';
     };
     const sync = () => {
       const selected = getSelection(), allowed = ready && !busy && linkable(selected);
-      for (const [kind, prefix] of [['PROCESS','process'],['DOCUMENT','document']]) {
-        byId('flow-' + prefix + '-pick').disabled = !allowed;
-        byId('flow-' + prefix + '-current').textContent = selected ? title(selected,kind) : 'Element auswählen.';
+      byId('flow-process-pick').disabled=!allowed;byId('flow-document-pick').disabled=!allowed;
+      byId('flow-process-current').textContent=selected?title(selected,'PROCESS'):'Element auswählen.';
+      const list=byId('flow-document-current');list.replaceChildren();
+      const ids=selected?BpmnTools.documentIds(selected):[];
+      if(!ids.length)list.textContent=selected?'Kein Dokument verknüpft.':'Element auswählen.';
+      for(const id of ids){
+        const row=document.createElement('div'),name=document.createElement('span'),remove=document.createElement('button');
+        const doc=items('DOCUMENT').find(item=>String(item.id)===id);
+        name.textContent=(doc?.title||'Nicht verfügbar (ID '+id+')')+(doc?.available===false?' · Freigabe fehlt':'');
+        remove.type='button';remove.className='secondary';remove.textContent='×';remove.setAttribute('aria-label','Dokument '+(doc?.title||id)+' entfernen');remove.disabled=!allowed;
+        const element=selected;remove.addEventListener('click',()=>updateLink('DOCUMENT',BpmnTools.documentIds(element).filter(value=>value!==id),element));
+        row.append(name,remove);list.append(row);
       }
       for (const button of shell.querySelectorAll('[data-flow-shape],#flow-connect')) button.disabled = !ready || busy;
       byId('flow-undo').disabled = !ready || busy || !stack.canUndo();
@@ -27,44 +36,53 @@
     byId('bpmn-canvas').addEventListener('bpmn-state', event => {({ready,busy} = event.detail);sync();});
     editor.on('selection.changed', sync);
     editor.on('commandStack.changed', sync);
-    const close = () => {dialog.close();picker = null;};
+    const close = () => {dialog.close();picker = null;byId('flow-upload-frame').removeAttribute('src');};
     const apply = id => {
       if (!picker || busy || !ready) return;
       const element = registry.get(picker.element.id);
       if (element !== picker.element || !linkable(element)) {
         close();status('Das Element ist nicht mehr vorhanden. Bitte erneut auswählen.', true);return;
       }
-      updateLink(picker.kind, id, element);close();sync();
+      editor.get('selection').select(element);updateLink(picker.kind, id, element);close();sync();
     };
     const render = () => {
       if (!picker) return;
       const term = byId('flow-link-query').value.trim().toLocaleLowerCase('de');
       const found = items(picker.kind).filter(item =>
-        (item.title + ' ' + (item.level || '')).toLocaleLowerCase('de').includes(term));
+        (item.title + ' ' + (item.level || '')).toLocaleLowerCase('de').includes(term) &&
+        (picker.kind!=='DOCUMENT'||((!byId('flow-link-kind').value||item.document_type===byId('flow-link-kind').value)&&(!byId('flow-link-department').value||String(item.department_id)===byId('flow-link-department').value))));
       const list = byId('flow-link-results');list.replaceChildren();
       const current = BpmnTools.linkIds(picker.element)[picker.kind];
-      byId('flow-link-count').textContent = found.length + ' Treffer · ' + Math.min(visible,found.length) + ' angezeigt';
+      byId('flow-link-count').textContent = found.length + ' Treffer · ' + Math.min(visible,found.length) + ' angezeigt'+(picker.kind==='DOCUMENT'?' · '+picker.pending.size+' ausgewählt':'');
       if (!found.length) {
         const note = document.createElement('p');note.textContent = 'Keine passenden Einträge gefunden.';list.append(note);
       }
       for (const item of found.slice(0,visible)) {
-        const button = document.createElement('button');button.type = 'button';button.className = 'secondary flow-link-option';
-        button.setAttribute('aria-pressed',String(String(item.id) === current));
+        const multiple=picker.kind==='DOCUMENT';
+        const button = document.createElement(multiple?'label':'button');button.className = 'secondary flow-link-option';
+        if(!multiple){button.type='button';button.setAttribute('aria-pressed',String(String(item.id) === current));}
+        else{
+          const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=picker.pending.has(String(item.id));
+          checkbox.addEventListener('change',()=>{if(checkbox.checked)picker.pending.add(String(item.id));else picker.pending.delete(String(item.id));byId('flow-link-count').textContent=found.length+' Treffer · '+picker.pending.size+' ausgewählt';});button.append(checkbox);
+        }
         const name = document.createElement('strong');name.textContent = item.title;button.append(name);
         const hint = document.createElement('span');
-        hint.textContent = picker.kind === 'DOCUMENT' ? 'Aktuelle freigegebene Fassung' :
+        hint.textContent = picker.kind === 'DOCUMENT' ? (item.available===false?'Ohne aktive Freigabe · Veröffentlichung des Diagramms erst nach Freigabe möglich':'Aktuelle freigegebene Fassung') :
           (item.level || 'Prozess') + (item.available === false ? ' · Noch nicht als Lesefassung verfügbar' : '');
-        button.append(hint);button.addEventListener('click',() => apply(String(item.id)));list.append(button);
+        button.append(hint);if(!multiple)button.addEventListener('click',() => apply(String(item.id)));list.append(button);
       }
       byId('flow-link-more').hidden = found.length <= visible;
     };
     const open = kind => {
       const element = getSelection();if (!ready || busy || !linkable(element)) return;
-      picker = {kind,element};visible = 40;
+      picker = {kind,element,pending:new Set(BpmnTools.documentIds(element))};visible = 40;
+      byId('flow-document-filters').hidden=kind!=='DOCUMENT';byId('flow-document-upload').hidden=kind!=='DOCUMENT';byId('flow-link-apply').hidden=kind!=='DOCUMENT';byId('flow-link-apply').disabled=false;
+      byId('flow-upload-panel').hidden=true;byId('flow-link-search').hidden=false;
       byId('flow-link-picker-title').textContent = kind === 'PROCESS' ? 'Prozess auswählen' : 'Dokument auswählen';
       byId('flow-link-picker-step').textContent = 'Für: ' + (element.businessObject.name || 'Unbenannter Schritt');
-      byId('flow-link-remove').disabled = !BpmnTools.linkIds(element)[kind];
+      byId('flow-link-remove').disabled = kind==='DOCUMENT'?!picker.pending.size:!BpmnTools.linkIds(element)[kind];
       byId('flow-link-query').value = '';render();dialog.showModal();byId('flow-link-query').focus();
+      if(kind==='DOCUMENT')refreshDocuments(picker).catch(error=>{if(dialog.open)byId('flow-link-count').textContent=error.message;});
     };
     byId('flow-process-pick').addEventListener('click',() => open('PROCESS'));
     byId('flow-document-pick').addEventListener('click',() => open('DOCUMENT'));
@@ -72,8 +90,39 @@
     byId('flow-link-more').addEventListener('click',() => {visible += 40;render();});
     byId('flow-link-picker-close').addEventListener('click',close);
     byId('flow-link-cancel').addEventListener('click',close);
-    byId('flow-link-remove').addEventListener('click',() => apply(''));
-    dialog.addEventListener('close',() => {picker = null;});
+    byId('flow-link-remove').addEventListener('click',() => apply(picker?.kind==='DOCUMENT'?[]:''));
+    byId('flow-link-apply').addEventListener('click',()=>apply([...picker.pending]));
+    dialog.addEventListener('close',() => {picker = null;byId('flow-upload-frame').removeAttribute('src');});
+    const filters=()=>{
+      for(const [id,key,label] of [['flow-link-kind','document_type','kind'],['flow-link-department','department_id','department']]){
+        const select=byId(id),previous=select.value;select.replaceChildren(new Option(id==='flow-link-kind'?'Alle Dokumentenarten':'Alle Abteilungen',''));
+        for(const [value,title] of [...new Map(items('DOCUMENT').map(item=>[String(item[key]),item[label]])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'de')))select.add(new Option(title,value));
+        select.value=previous;
+      }
+    };
+    let documentRequest=0;
+    const refreshDocuments=async active=>{
+      const token=++documentRequest;
+      const response=await fetch(config.documents_url,{credentials:'same-origin',cache:'no-store'});
+      if(!response.ok)throw new Error('Dokumentauswahl konnte nicht aktualisiert werden. Gespeicherte Dokumente bleiben im DMS erhalten.');
+      const data=await response.json();if(picker!==active||token!==documentRequest)return false;
+      config.documents=data.documents;filters();render();sync();return true;
+    };
+    filters();
+    for(const id of ['flow-link-kind','flow-link-department'])byId(id).addEventListener('change',()=>{visible=40;render();});
+    byId('flow-document-upload').addEventListener('click',()=>{byId('flow-link-search').hidden=true;byId('flow-upload-panel').hidden=false;byId('flow-link-apply').disabled=true;byId('flow-upload-frame').src=config.upload_url;});
+    byId('flow-upload-back').addEventListener('click',()=>{byId('flow-upload-panel').hidden=true;byId('flow-link-search').hidden=false;byId('flow-link-apply').disabled=false;byId('flow-upload-frame').removeAttribute('src');});
+    window.addEventListener('message',async event=>{
+      if(event.origin!==location.origin||event.source!==byId('flow-upload-frame').contentWindow||event.data?.type!=='ims-document-uploaded'||!picker||picker.kind!=='DOCUMENT')return;
+      const active=picker;
+      try{
+        if(!await refreshDocuments(active))return;
+        const id=String(event.data.id);if(!config.documents.some(doc=>String(doc.id)===id))throw new Error('Das gespeicherte Dokument ist in dieser Auswahl nicht verfügbar.');
+        picker.pending.add(id);byId('flow-link-query').value='';byId('flow-link-kind').value='';byId('flow-link-department').value='';
+        byId('flow-upload-back').click();visible=Math.max(40,config.documents.findIndex(doc=>String(doc.id)===id)+1);render();sync();
+        status('Dokument im DMS gespeichert. Zuordnung mit Übernehmen bestätigen.');
+      }catch(error){status(error.message,true);}
+    });
     for (const button of shell.querySelectorAll('[data-flow-shape]')) {
       // Use the same native dragstart -> create service as the BPMN palette.
       // The modeler owns the preview, snapping, drop validation and undo command.

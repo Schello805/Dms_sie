@@ -5,10 +5,12 @@ from django.db import IntegrityError
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from . import services
 from .forms import ActionForm, DocumentForm, ReviewForm, RevisionForm, AccessForm, LifecycleForm
 
 @login_required
+@xframe_options_sameorigin
 def create(request):
     uid = services.actor(request.user)
     from .capabilities import for_request
@@ -31,8 +33,10 @@ def create(request):
         else:
             approved=services.get_version(request.user,vid)[1]['status']=='APPROVED'
             messages.success(request,'Dokument durch QMB direkt freigegeben.' if approved else ('Dokument hochgeladen.' if intent=='draft' else 'Dokument hochgeladen und QMB-Freigabe angefordert.'))
+            if request.GET.get('process_upload')=='1':
+                return render(request,'dms/process_upload_done.html',{'uploaded_document':{'id':services.get_version(request.user,vid)[1]['document_id']}})
             return redirect('detail',version_id=vid)
-    return render(request,'dms/create.html',{'form':form})
+    return render(request,'dms/create.html',{'form':form,'process_upload':request.GET.get('process_upload')=='1'})
 
 def detail(request, version_id, action_form=None):
     if not request.user.is_authenticated or getattr(request,'reader_only',False):

@@ -1,3 +1,4 @@
+from django.utils import timezone
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import DatabaseError, transaction
 from django.test import TestCase
@@ -111,10 +112,12 @@ class BpmnTests(TestCase):
     def test_invalid_imported_document_identifiers_do_not_break_reader(self):
         process=self.root()
         xml=bpmn.EMPTY.replace('<bpmn:startEvent id="StartEvent_IMS" name="Start"/>','<bpmn:startEvent id="StartEvent_IMS" name="Start"><bpmn:documentation>IMS-DOCUMENT-ID:999999999999999999999999999</bpmn:documentation></bpmn:startEvent>')
-        bpmn.save(self.reviewer,process,xml,0,True)
-        response=self.client.get(f'/processes/{process}/')
+        with self.assertRaises(ValidationError):bpmn.save(self.reviewer,process,xml,0,True)
+        bpmn.save(self.reviewer,process,xml,0,False)
+        self.client.force_login(self.reviewer)
+        response=self.client.get(f'/processes/{process}/?edit=1')
         self.assertEqual(response.status_code,200)
-        self.assertEqual(response.context['config']['documents'],[])
+        self.assertFalse(any(str(doc['id'])=='999999999999999999999999999' for doc in response.context['config']['documents']))
 
     def test_large_text_uses_download_instead_of_unsupported_preview(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
@@ -135,3 +138,70 @@ class BpmnTests(TestCase):
         response=self.client.get(choice['url'])
         self.assertEqual(response.status_code,302)
         self.assertNotIn('/viewer/',response.url)
+
+    def test_document_publication_gate_is_atomic_and_runtime_enforced(self):
+        self.enable_runtime_role()
+        process=self.root()
+        document=s.get_version(self.author,self.vid)[1]['document_id']
+        xml=bpmn.EMPTY.replace('name="Start"/>',f'name="Start"><bpmn:documentation>IMS-DOCUMENT-ID:{document}</bpmn:documentation></bpmn:startEvent>')
+        self.assertEqual(bpmn.save(self.reviewer,process,xml,0,False),1)
+        with self.assertRaises(ValidationError):bpmn.save(self.reviewer,process,xml,1,True)
+        self.client.force_login(self.reviewer)
+        response=self.client.post(f'/processes/{process}/bpmn/',{'xml':xml,'expected':1,'publish':True},content_type='application/json')
+        self.assertEqual(response.status_code,409)
+        self.assertIn('freigegebene Fassung',response.json()['error'])
+        with self.assertRaises(DatabaseError),transaction.atomic():
+            s.query('SELECT save_process_bpmn(%s,%s,%s,1,true,%s)',[s.actor(self.reviewer),process,xml,''])
+        self.assertEqual(s.query('SELECT edit_version FROM process_bpmn WHERE process_id=%s',[process])[0]['edit_version'],1)
+        self.assertEqual(s.query('SELECT * FROM process_bpmn_revisions WHERE process_id=%s',[process]),[])
+        fixtures.WorkflowTests.publish(self)
+        self.assertEqual(bpmn.save(self.reviewer,process,xml,1,True),2)
+        mixed=xml.replace('</bpmn:startEvent>','<bpmn:documentation>IMS-DOCUMENT-ID:999999</bpmn:documentation></bpmn:startEvent>')
+        with self.assertRaises(ValidationError):bpmn.save(self.reviewer,process,mixed,2,True)
+        s.new_revision(self.author,self.vid,reason='Neue Fassung in Arbeit')
+        self.assertEqual(bpmn.save(self.reviewer,process,xml,2,True),3)
+        s.query('SELECT set_document_active(%s,%s,false)',[s.actor(self.reviewer),document])
+        with self.assertRaises(ValidationError):bpmn.save(self.reviewer,process,xml,3,True)
+
+    def test_draft_choices_are_qmb_only_and_all_document_ids_are_resolved(self):
+        process=self.root()
+        first=s.get_version(self.author,self.vid)[1]['document_id']
+        self.client.force_login(self.reviewer)
+        response=self.client.get(f'/processes/{process}/bpmn/documents/')
+        self.assertEqual(response.status_code,200)
+        choice=next(doc for doc in response.json()['documents'] if doc['id']==first)
+        self.assertFalse(choice['available'])
+        for user in (self.author,self.reader,self.approver):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(f'/processes/{process}/bpmn/documents/').status_code,403)
+        fixtures.WorkflowTests.publish(self)
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .simple_workflow import upload_document
+        second_version=upload_document(self.reviewer,dict(number='BPMN-SECOND',title='Zweite Anlage',document_type='Richtlinie',department=self.dep,change_summary='',effective_from=timezone.now()),SimpleUploadedFile('two.txt',b'Zweite Anlage'),True)
+        second=s.get_version(self.reviewer,second_version)[1]['document_id']
+        xml=bpmn.EMPTY.replace('name="Start"/>',f'name="Start"><bpmn:documentation>IMS-DOCUMENT-ID:{first}</bpmn:documentation><bpmn:documentation>IMS-DOCUMENT-ID:{second}</bpmn:documentation></bpmn:startEvent>')
+        bpmn.save(self.reviewer,process,xml,0,True)
+        self.client.logout()
+        response=self.client.get(f'/processes/{process}/')
+        self.assertEqual({doc['id'] for doc in response.context['config']['documents']},{first,second})
+
+    def test_embedded_upload_uses_regular_workflow_and_same_origin_frames(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.client.force_login(self.reviewer)
+        response=self.client.get('/new/?process_upload=1')
+        self.assertEqual(response['X-Frame-Options'],'SAMEORIGIN')
+        response=self.client.post('/new/?process_upload=1',dict(number='BPMN-UPLOAD',title='Anlage aus Prozess',document_type='Richtlinie',department=self.dep,classification='INTERNAL',intent='submit',file=SimpleUploadedFile('upload.txt',b'DMS Anlage')))
+        self.assertEqual(response.status_code,200)
+        document=response.context['uploaded_document']['id']
+        self.assertIsNotNone(s.query('SELECT current_release(%s) AS id',[document])[0]['id'])
+        self.assertContains(response,'process-upload-result')
+        self.assertNotContains(response,'window.top.location')
+
+    def test_embedded_author_upload_does_not_bypass_qmb_approval(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.client.force_login(self.author)
+        response=self.client.post('/new/?process_upload=1',dict(number='AUTHOR-PROCESS-UPLOAD',title='Autorenentwurf',document_type='Richtlinie',department=self.dep,classification='INTERNAL',intent='draft',file=SimpleUploadedFile('draft.txt',b'Entwurf')))
+        self.assertEqual(response.status_code,200)
+        document=response.context['uploaded_document']['id']
+        self.assertIsNone(s.query('SELECT current_release(%s) AS id',[document])[0]['id'])
+        self.assertEqual(s.query('SELECT status FROM document_versions WHERE document_id=%s',[document])[0]['status'],'DRAFT')

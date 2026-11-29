@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {linkIds,issues,searchable}=require('../dms/static/dms/bpmn-tools.js');
+const {linkIds,documentIds,description,issues,searchable}=require('../dms/static/dms/bpmn-tools.js');
 const a={id:'a',type:'bpmn:Task',businessObject:{name:'Prüfung',documentation:[{text:'IMS-DOCUMENT-ID:42'}]}};
 const b={id:'b',type:'bpmn:ExclusiveGateway',businessObject:{name:'Ergebnis'}};
 const c={id:'c',type:'bpmn:EndEvent',businessObject:{name:'Ende'}};
@@ -13,3 +13,9 @@ assert(issues([a],[],[{id:42}]).some(i=>i.text.includes('Keine Ablaufverbindung'
 assert(searchable(a,[],[{id:42,title:'AA-0042 Endprüfung'}]).includes('aa-0042'));
 assert(!searchable(a,[],[]).includes('endprüfung'));
 console.log('BPMN links, authorization-aware search and structural hints passed.');
+
+a.businessObject.documentation.push({text:'IMS-DOCUMENT-ID:43'},{text:'IMS-DOCUMENT-ID:42'},{text:'Arbeitsbeschreibung'});
+assert.deepEqual(documentIds(a),['42','43']);
+assert.equal(description(a),'Arbeitsbeschreibung');
+assert(searchable(a,[],[{id:43,title:'AA-0043 Nacharbeit'}]).includes('nacharbeit'));
+assert(issues([a],[],[{id:42},{id:43,available:false}]).some(item=>item.text.includes('43')));

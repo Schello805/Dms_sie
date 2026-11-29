@@ -4,6 +4,14 @@ Lokales Dokumentenmanagement für das integrierte Managementsystem im Unternehme
 Planungsumfang: etwa 800 Benutzer, 30 Abteilungen und 1.000 Dokumente.
 Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
+## Release 0.13.0: Prozessschritte mit mehreren DMS-Dokumenten
+
+Jeder Schritt kann eine Kurzbeschreibung, einen Prozessverweis und mehrere Dokumente
+enthalten. Die Dokumentauswahl bietet Suche und Filter sowie den regulären DMS-Upload
+innerhalb des Dialogs. Ungespeicherte Zeichnungen bleiben dabei erhalten. Dokumententwürfe
+sind im Arbeitsstand zulässig; eine Datenbankprüfung verhindert die Veröffentlichung
+mit fehlenden, deaktivierten oder nicht freigegebenen Dokumenten.
+
 ## Release 0.12.2: Grundformen direkt auf die Zeichenfläche ziehen
 
 Prozessschritt, Entscheidung, Start und Ende lassen sich mit gedrückter Maustaste aus

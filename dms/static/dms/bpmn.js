@@ -74,7 +74,7 @@
   const linkIds = BpmnTools.linkIds;
   const targets = element => {
     const ids = linkIds(element);
-    return [config.processes.find(item => String(item.id) === ids.PROCESS), (config.documents || []).find(item => String(item.id) === ids.DOCUMENT)].filter(Boolean);
+    return [config.processes.find(item => String(item.id) === ids.PROCESS), ...(config.documents || []).filter(item => BpmnTools.documentIds(element).includes(String(item.id)))].filter(Boolean);
   };
   const registry = editor.get('elementRegistry');
   let readerSelected = null, restoring = true, detailsRequest = null;
@@ -157,11 +157,11 @@
     const kind=element.type.replace('bpmn:','');
     byId('flow-step-type').textContent=({Task:'Aufgabe',CallActivity:'Verknüpfter Prozess',ExclusiveGateway:'Entscheidung',StartEvent:'Beginn',EndEvent:'Ende',SubProcess:'Unterprozess'})[kind] || 'Prozessschritt';
     const description=byId('flow-step-description');
-    description.textContent=(element.businessObject.documentation||[]).filter(doc=>!/^IMS-(PROCESS|DOCUMENT)-ID:/.test(doc.text||'')).map(doc=>doc.textFormat==='text/html'?(doc.text||'').replace(/<[^>]*>/g,' '):doc.text||'').join('\n');
+    description.textContent=BpmnTools.description(element);
     const actions=byId('flow-step-actions');actions.replaceChildren();
     const ids=linkIds(element);
     const process=config.processes.find(item=>String(item.id)===ids.PROCESS);
-    const documentTarget=(config.documents||[]).find(item=>String(item.id)===ids.DOCUMENT);
+    const documentTargets=(config.documents||[]).filter(item=>BpmnTools.documentIds(element).includes(String(item.id))&&item.available!==false);
     const action=(title,item,callback) => {
       const note=document.createElement('p');note.className='flow-target-title';note.textContent=item.title;actions.append(note);
       const button=document.createElement(callback?'button':'a');button.className='button';button.textContent=title;
@@ -175,9 +175,9 @@
         if(info && readerSelected===element.id && !description.textContent) description.textContent=info.description || '';
       }).catch(()=>{});
     }
-    if(documentTarget)action(documentTarget.preview_url?'Dokument ansehen':'Dokument öffnen',documentTarget,documentTarget.preview_url?()=>preview(documentTarget):null);
-    if((ids.PROCESS&&!process)||(ids.DOCUMENT&&!documentTarget)) {const text=document.createElement('p');text.textContent='Eine Verknüpfung ist derzeit nicht zugänglich.';actions.append(text);}
-    if(!process&&!documentTarget&&!Object.keys(ids).length&&!description.textContent)description.textContent='Für diesen Schritt sind noch keine zusätzlichen Informationen hinterlegt.';
+    for(const documentTarget of documentTargets)action(documentTarget.preview_url?'Dokument ansehen':'Dokument öffnen',documentTarget,documentTarget.preview_url?()=>preview(documentTarget):null);
+    if((ids.PROCESS&&!process)||(BpmnTools.documentIds(element).length>documentTargets.length)) {const text=document.createElement('p');text.textContent='Eine Verknüpfung ist derzeit nicht zugänglich.';actions.append(text);}
+    if(!process&&!documentTargets.length&&!Object.keys(ids).length&&!description.textContent)description.textContent='Für diesen Schritt sind noch keine zusätzlichen Informationen hinterlegt.';
     const neighbours=byId('flow-neighbours');neighbours.replaceChildren();
     for(const [label,edges] of [['Vorher',element.incoming||[]],['Danach',element.outgoing||[]]]) {
       const nodes=edges.filter(edge=>edge.type==='bpmn:SequenceFlow').map(edge=>label==='Vorher'?edge.source:edge.target);
@@ -220,7 +220,7 @@
         graphic.onkeydown = event => {if (event.key === 'Enter' || event.key === ' ') {event.preventDefault();openElement(element);byId('flow-step-title').focus();}};
       }
       if (links.length) {
-        const badge = document.createElement('span');badge.className = 'flow-link-badge';badge.textContent = linkIds(element).DOCUMENT ? '▤' : '↳';badge.setAttribute('aria-hidden','true');
+        const badge = document.createElement('span');badge.className = 'flow-link-badge';badge.textContent = BpmnTools.documentIds(element).length ? '▤'+(BpmnTools.documentIds(element).length>1?' '+BpmnTools.documentIds(element).length:'') : '↳';badge.setAttribute('aria-hidden','true');
         editor.get('overlays').add(element,'ims-link',{position:{bottom:16,right:20},html:badge});
       }
     }
@@ -233,6 +233,7 @@
     editor.on('commandStack.changed', () => {
       markDirty();annotate();
       if(selected && registry.get(selected.id)===selected){
+        if(document.activeElement!==byId('bpmn-description'))byId('bpmn-description').value=BpmnTools.description(selected);
         byId('bpmn-selection').textContent=selected.businessObject.name || 'Element ohne Bezeichnung';
         if(document.activeElement!==byId('bpmn-name'))byId('bpmn-name').value=selected.businessObject.name || '';
       }
@@ -266,18 +267,24 @@
       selected = event.newSelection.length === 1 ? (event.newSelection[0].labelTarget || event.newSelection[0]) : null;
       const usable = !!(selected && selected.businessObject && selected.type.startsWith('bpmn:'));
       if(usable&&window.matchMedia('(max-width:900px)').matches)setProperties(true);
-      byId('bpmn-name').disabled = !usable;
+      byId('bpmn-name').disabled = !usable;byId('bpmn-description').disabled=!usable;byId('bpmn-description').value=usable?BpmnTools.description(selected):'';
       byId('bpmn-selection').textContent = usable ? selected.businessObject.name || 'BPMN-Element' : 'Element im Diagramm auswählen.';
       byId('bpmn-name').value = usable ? selected.businessObject.name || '' : '';
     });
     byId('bpmn-name').addEventListener('change', event => {
       if (selected) editor.get('modeling').updateProperties(selected, {name:event.target.value});
     });
+    byId('bpmn-description').addEventListener('change',event=>{
+      if(!selected)return;
+      const docs=(selected.businessObject.documentation||[]).filter(doc=>/^IMS-(PROCESS|DOCUMENT)-ID:/.test(doc.text||''));
+      if(event.target.value.trim())docs.push(editor.get('moddle').create('bpmn:Documentation',{text:event.target.value.trim()}));
+      editor.get('modeling').updateProperties(selected,{documentation:docs});
+    });
     const updateLink = (kind,value,element = selected) => {
       if (!element) return;
       const marker = new RegExp('^IMS-' + kind + '-ID:\\d+$');
       const docs = (element.businessObject.documentation || []).filter(doc => !marker.test(doc.text || ''));
-      if (value) docs.push(editor.get('moddle').create('bpmn:Documentation',{text:'IMS-' + kind + '-ID:' + value}));
+      for(const id of (Array.isArray(value)?value:[value]).filter(Boolean))docs.push(editor.get('moddle').create('bpmn:Documentation',{text:'IMS-' + kind + '-ID:' + id}));
       editor.get('modeling').updateProperties(element,{documentation:docs});
     };
     BpmnEditor({editor,config,getSelection:() => selected,updateLink,status});
