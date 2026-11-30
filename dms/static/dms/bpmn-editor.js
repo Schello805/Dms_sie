@@ -39,8 +39,8 @@
     },{capture:true,passive:false});
     editor.on('shape.move.cleanup',event=>{
       if(!touchShape)return;
-      const open=!event.context.delta;touchShape=null;delete shell.dataset.shapeDragging;
-      if(open)byId('bpmn-canvas').dispatchEvent(new CustomEvent('bpmn-touch-picked'));
+      const open=!event.context.delta,elementId=touchShape.id;touchShape=null;delete shell.dataset.shapeDragging;
+      if(open)byId('bpmn-canvas').dispatchEvent(new CustomEvent('bpmn-touch-picked',{detail:{elementId}}));
     });
     const items = kind => kind === 'PROCESS' ? config.processes : config.documents || [];
     const linkable = element => !!element && !element.waypoints && !element.labelTarget &&

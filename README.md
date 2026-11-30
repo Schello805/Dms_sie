@@ -12,8 +12,7 @@ Prozessansicht. „Input / Output“ blendet die Bereiche bei Bedarf aus; kleine
 zeigen sie kompakt einklappbar. Die vollständige Turtle bleibt zusätzlich verfügbar.
 Doppelklick auf ein verknüpftes Kästchen öffnet den Unterprozess direkt. Im Editor wird
 die Bearbeitung des Unterprozesses geöffnet; Bezeichnungen lassen sich rechts ändern.
-Ein einfacher Klick zeigt weiterhin die Schrittdetails. In der Lesefassung funktioniert
-auch ein Doppeltipp, ohne einen Diagramm-Verschiebevorgang als Navigation zu behandeln.
+Ein einfacher Klick zeigt weiterhin die Schrittdetails. Auch ein Doppeltipp funktioniert in beiden Ansichten; eine Ziehbewegung öffnet keinen Prozess.
 
 ## Release 0.16.0: Prozess-Turtle und sichtbare Übergaben
 

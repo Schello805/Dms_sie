@@ -482,7 +482,11 @@ with sync_playwright() as p:
    qmb.get_by_role('link',name='Diagramm bearbeiten',exact=True).click()
    verify_box_drag(qmb,touch=device=='tablet')
    qmb.screenshot(path=str(artifacts/(device+'-landscape-box-drag.png')))
-   qmb.locator('.djs-shape .djs-hit-all').first.dblclick()
+   target=qmb.locator('.djs-shape .djs-hit-all').first
+   if device=='tablet':
+    box=target.bounding_box();x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    qmb.touchscreen.tap(x,y);qmb.wait_for_timeout(90);qmb.touchscreen.tap(x,y)
+   else:target.dblclick()
    expect(qmb).to_have_url(re.compile(r'/processes/\d+/\?edit=1$'))
    expect(qmb.get_by_role('heading',name='Betrieb der Firma',exact=True)).to_be_visible()
    expect(qmb.locator('#flow-select')).to_be_enabled()

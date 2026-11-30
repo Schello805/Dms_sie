@@ -289,7 +289,14 @@
     const setProperties = enabled => {properties.classList.toggle('is-open',enabled);byId('flow-properties-toggle').setAttribute('aria-expanded',String(enabled));};
     byId('flow-properties-toggle').addEventListener('click',()=>{setProperties(!properties.classList.contains('is-open'));document.querySelector('.flow-edit-menu').open=false;});
     byId('flow-properties-close').addEventListener('click',()=>setProperties(false));
-    byId('bpmn-canvas').addEventListener('bpmn-touch-picked',()=>{if(matchMedia('(max-width:900px)').matches)setProperties(true);});
+    byId('bpmn-canvas').addEventListener('bpmn-touch-picked',event=>{
+      const element=registry.get(event.detail.elementId),show=()=>{if(matchMedia('(max-width:900px)').matches)setProperties(true);};
+      clearTimeout(singleClickTimer);
+      if(!linkedProcess(element)){lastTap=null;show();return;}
+      const now=performance.now();
+      if(lastTap?.id===element.id&&now-lastTap.time<350){lastTap=null;openLinkedProcess(element);}
+      else{lastTap={id:element.id,time:now};singleClickTimer=setTimeout(show,350);}
+    });
     editor.on('commandStack.changed', () => {
       markDirty();annotate();
       if(selected && registry.get(selected.id)===selected){
