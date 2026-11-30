@@ -66,7 +66,9 @@ def verify_box_drag(page,touch=False,engine='chromium'):
  expect(page.locator('#flow-select')).to_have_attribute('aria-pressed','true')
  # Keep the isolated-box check away from auto-scroll edges and inside its group.
  handbook=bool(page.locator('[data-element-id=HB_FINANCE]').count())
- shape=page.locator('[data-element-id=HB_FINANCE] .djs-hit-all') if handbook else page.locator('.djs-shape .djs-hit-all').first
+ # Each input engine moves its own tile, avoiding drops onto a tile moved by a previous engine.
+ tile='HB_RISK' if touch and engine=='webkit' else 'HB_STRATEGY' if touch else 'HB_FINANCE'
+ shape=page.locator('[data-element-id='+tile+'] .djs-hit-all') if handbook else page.locator('.djs-shape .djs-hit-all').first
  dx,dy=(20,0) if handbook else (45,35)
  shape_id=shape.evaluate("el=>el.closest('.djs-element').dataset.elementId")
  bounds="""()=>{const root=new DOMParser().parseFromString(JSON.parse(document.querySelector('#bpmn-config').textContent).xml,'text/xml');return Object.fromEntries([...root.getElementsByTagNameNS('*','BPMNShape')].map(shape=>{const bounds=shape.getElementsByTagNameNS('*','Bounds')[0];return [shape.getAttribute('bpmnElement'),['x','y'].map(key=>Number(bounds.getAttribute(key)))];}));}"""
