@@ -314,7 +314,8 @@
       }
     });
     const check = () => {
-      const found=BpmnTools.issues(registry.getAll(),config.processes,config.documents||[]);
+      const landscape=(canvas.getRootElement()?.businessObject?.documentation||[]).some(doc=>(doc.text||'').startsWith('IMS-HANDBOOK-MAP'));
+      const found=BpmnTools.issues(registry.getAll(),config.processes,config.documents||[],{landscape});
       byId('flow-checks').hidden=false;byId('flow-check-list').replaceChildren();
       if(!found.length)byId('flow-check-list').textContent='Keine strukturellen Hinweise gefunden. Die fachliche Prüfung bleibt erforderlich.';
       for(const issue of found){const button=document.createElement('button');button.className='secondary';button.textContent=issue.text;button.addEventListener('click',()=>{const element=registry.get(issue.id);if(element){focusElement(element);editor.get('selection').select(element);}});byId('flow-check-list').append(button);}

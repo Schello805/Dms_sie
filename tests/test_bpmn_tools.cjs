@@ -34,3 +34,7 @@ const isolated={id:'isolated',type:'bpmn:Task',parent:{id:'process'},x:0,y:0,wid
 const grouped=verticalLayout([isolated,a,b,c,d,...links]);
 const lone=grouped.find(item=>item.shape===isolated);
 for(const item of grouped.filter(item=>item.shape!==isolated))assert(item.x>=lone.x+isolated.width+60,'Disconnected stream overlaps connected flow');
+
+const mapIssues=issues([a],[],[],{landscape:true});
+assert(!mapIssues.some(item=>item.text.includes('Keine Ablaufverbindung')));
+assert(mapIssues.some(item=>item.text.includes('Dokument')),'Landscape mode must retain document access checks');

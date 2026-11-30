@@ -63,7 +63,7 @@ def verify_box_drag(page,touch=False,engine='chromium'):
  expect(page.locator('#flow-select')).to_be_enabled()
  page.locator('#flow-select').click()
  expect(page.locator('#flow-select')).to_have_attribute('aria-pressed','true')
- shape=page.locator('.djs-shape .djs-hit-all').first
+ shape=page.locator('[data-element-id=HB_STRATEGY] .djs-hit-all') if page.locator('[data-element-id=HB_STRATEGY]').count() else page.locator('.djs-shape .djs-hit-all').first
  shape_id=shape.evaluate("el=>el.closest('.djs-element').dataset.elementId")
  bounds="""()=>{const root=new DOMParser().parseFromString(JSON.parse(document.querySelector('#bpmn-config').textContent).xml,'text/xml');return Object.fromEntries([...root.getElementsByTagNameNS('*','BPMNShape')].map(shape=>{const bounds=shape.getElementsByTagNameNS('*','Bounds')[0];return [shape.getAttribute('bpmnElement'),['x','y'].map(key=>Number(bounds.getAttribute(key)))];}));}"""
  original=page.evaluate(bounds)
@@ -519,11 +519,12 @@ with sync_playwright() as p:
    qmb.get_by_role('link',name='Diagramm bearbeiten',exact=True).click()
    verify_box_drag(qmb,touch=device=='tablet')
    qmb.screenshot(path=str(artifacts/(device+'-landscape-box-drag.png')))
-   target=qmb.locator('.djs-shape .djs-hit-all').first
+   target=qmb.locator('[data-element-id=HB_MANAGEMENT] .djs-hit-all')
    if device=='tablet':
-    box=target.bounding_box();x,y=box['x']+box['width']/2,box['y']+box['height']/2
+    box=target.bounding_box();x,y=box['x']+box['width']/2,box['y']+8
     qmb.touchscreen.tap(x,y);qmb.wait_for_timeout(90);qmb.touchscreen.tap(x,y)
-   else:target.dblclick()
+   else:
+    box=target.bounding_box();target.dblclick(position={'x':box['width']/2,'y':8})
    expect(qmb).to_have_url(re.compile(r'/processes/\d+/\?edit=1$'))
    expect(qmb.get_by_role('heading',name='Managementprozesse',exact=True)).to_be_visible()
    expect(qmb.locator('#flow-select')).to_be_enabled()

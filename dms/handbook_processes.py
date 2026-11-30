@@ -79,7 +79,7 @@ def installed(nodes):
     return any(node['code'] == PREFIX + 'CORE' and node.get('demo') for node in nodes)
 
 
-def overview(nodes, include_other=True):
+def overview(nodes, include_other=True, unlinked=None):
     """Handbook layout: governance above, green customer-facing core, support below."""
     by_code = {node['code']: node for node in nodes if node['active']}
     definitions = ET.Element('{' + bpmn.BPMN + '}definitions', {
@@ -93,7 +93,7 @@ def overview(nodes, include_other=True):
         identifier = 'HB_' + key
         element = demo_diagrams.child(parent, 'bpmn:subProcess' if expanded else 'bpmn:task',
                                       {'id': identifier, 'name': title})
-        if node:
+        if node and node['id'] != unlinked:
             demo_diagrams.child(element, 'bpmn:documentation', text='IMS-PROCESS-ID:' + str(node['id']))
         attrs = {'id': 'Shape_' + identifier, 'bpmnElement': identifier,
                  '{' + BIOC + '}fill': fill, '{' + BIOC + '}stroke': '#32663b' if fill in ('#d1e9ce','#b1d76c','#8cc6a0','#e4f0d8','#75bc68') else '#63736a'}
@@ -227,7 +227,7 @@ def ensure(user):
         children = [child for child in nodes.values() if child['parent_id'] == node['id'] and child['active'] and child['live']]
         suffix = node['code'].removeprefix(PREFIX)
         if suffix == 'CORE':
-            xml = overview([node] + children, include_other=False)
+            xml = overview([node] + children, include_other=False, unlinked=node['id'])
         elif children and suffix not in SEQUENCES:
             xml = process_map.hierarchy(node, children)
         else:
