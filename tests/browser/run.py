@@ -1,5 +1,5 @@
 """Real browser regression tests, executed exclusively on isolated GitHub CI runners."""
-import os,re
+import os,re,json
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 if os.environ.get('CI')!='true':raise SystemExit('Run this suite on CI, not against a user workstation.')
@@ -60,6 +60,7 @@ def drag_touch(page,box,engine='chromium',dx=45,dy=35):
 
 
 def verify_box_drag(page,touch=False,engine='chromium'):
+ page.bring_to_front()
  expect(page.locator('#flow-select')).to_be_enabled()
  page.locator('#flow-select').click()
  expect(page.locator('#flow-select')).to_have_attribute('aria-pressed','true')
@@ -72,11 +73,17 @@ def verify_box_drag(page,touch=False,engine='chromium'):
  original=page.evaluate(bounds)
  camera=page.locator('#bpmn-canvas .viewport').get_attribute('transform')
  box=shape.bounding_box()
+ if not touch:
+  page.evaluate("""({x,y})=>{window.imsDragDebug={hit:document.elementFromPoint(x,y)?.closest('.djs-element')?.dataset.elementId,visible:document.visibilityState,events:[]};for(const type of ['mousedown','mouseup'])window.addEventListener(type,event=>window.imsDragDebug.events.push({type,x:event.clientX,y:event.clientY,id:event.target.closest?.('.djs-element')?.dataset.elementId}),{capture:true,once:true});}""",{'x':box['x']+box['width']/2,'y':box['y']+box['height']/2})
  if touch:drag_touch(page,box,engine,dx,dy)
  else:
   page.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2)
   page.mouse.down();page.mouse.move(box['x']+box['width']/2+dx,box['y']+box['height']/2+dy,steps=12);page.mouse.up()
- expect(page.locator('#bpmn-status')).to_have_text('Ungespeicherte Änderungen.')
+ try:expect(page.locator('#bpmn-status')).to_have_text('Ungespeicherte Änderungen.')
+ except Exception:
+  if not touch:print('Mouse drag diagnostics:',json.dumps(page.evaluate('window.imsDragDebug')),flush=True)
+  page.screenshot(path=str(artifacts/('drag-debug-'+engine+'-'+str(touch)+'.png')))
+  raise
  assert page.locator('#bpmn-canvas .viewport').get_attribute('transform')==camera,'Dragging a box moved the entire viewport'
  page.get_by_role('button',name='Arbeitsstand speichern',exact=True).click()
  expect(page.locator('#bpmn-status')).to_have_text('Arbeitsstand gespeichert.')
