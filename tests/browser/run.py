@@ -228,7 +228,14 @@ with sync_playwright() as p:
    assert turtle_box['width']>=viewport['width']*.94 and turtle_box['height']>=viewport['height']*.92,'Turtle does not use the available screen'
    assert turtle_box['x']>=0 and turtle_box['y']>=0,'Turtle extends beyond the viewport'
    assert reader.locator('.process-turtle').evaluate("node=>getComputedStyle(node,'::before').opacity==='0.2'"),'Turtle background opacity differs from 20%'
-   assert reader.locator('.process-turtle').evaluate("node=>getComputedStyle(node,'::before').backgroundImage.includes('turtle-background.webp')"),'Turtle illustration missing'
+   assert reader.locator('.process-turtle').evaluate("node=>getComputedStyle(node,'::before').backgroundImage.includes('turtle-sketch-left.webp')"),'Turtle illustration missing'
+   legs=[reader.locator(selector).bounding_box() for selector in ('.turtle-people','.turtle-resources','.turtle-methods','.turtle-criteria')]
+   assert max(box['width'] for box in legs)-min(box['width'] for box in legs)<=1,'Turtle leg panels differ in width'
+   assert max(box['height'] for box in legs)-min(box['height'] for box in legs)<=1,'Turtle leg panels differ in height'
+   assert abs(legs[0]['y']-legs[1]['y'])<=1 and abs(legs[2]['y']-legs[3]['y'])<=1,'Turtle leg panels are staggered'
+   body=reader.locator('.turtle-center').bounding_box();head=reader.locator('.turtle-input').bounding_box();tail=reader.locator('.turtle-output').bounding_box()
+   assert head['x']<body['x']<tail['x'],'Turtle head/input and tail/output do not face left/right'
+
    expect(reader.locator('.turtle-input')).to_contain_text('CI Input '+device+' Ebene 4')
    reader.locator('#flow-info-close').click()
    qmb.goto(base+f'/processes/{parent}/?turtle=1')

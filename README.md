@@ -4,6 +4,19 @@ Lokales Dokumentenmanagement für das integrierte Managementsystem im Unternehme
 Planungsumfang: etwa 800 Benutzer, 30 Abteilungen und 1.000 Dokumente.
 Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
+## Version 0.20.1: Turtle als anatomisch angeordnete Skizze
+
+Die Turtle verwendet eine monochrome Karikatur mit Kopf links beim Input und Schwanz
+rechts beim Output. Wer und Womit stehen an den oberen Beinen, Wie und Woran messen
+an den unteren. Diese vier Felder besitzen dieselbe Breite und Höhe; längere Inhalte
+und Kennzahlen lassen sich innerhalb des Felds scrollen. Der Prozess liegt mittig auf
+dem Panzer. Das Motiv bleibt bei 20 % Deckkraft, Schrift und Bedienelemente bei voller
+Deckkraft. Auf schmalen Handys werden die Felder zugunsten der Lesbarkeit untereinander
+angeordnet. Keine Datenmigration.
+
+Dieser Änderungsstand ist lokal vorbereitet; GitHub-Veröffentlichung und vollständige
+Browserprüfung stehen wegen der derzeitigen Werkzeugbeschränkungen noch aus.
+
 ## Release 0.20.0: Handbuch-Prozesslandkarte mit drei Prozessgruppen
 
 Die neuen Demo-Prozesse folgen der bereitgestellten Handbuchabbildung:

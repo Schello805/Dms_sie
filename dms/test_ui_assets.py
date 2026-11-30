@@ -4,7 +4,7 @@ from django.test import TestCase
 class UIAssetTests(TestCase):
     def test_bundled_assets_are_available_without_login(self):
         for filename, content_type in (
-            ('turtle-background.webp', 'image/webp'), ('app.css', 'text/css'), ('branding.css', 'text/css'),
+            ('turtle-background.webp', 'image/webp'), ('turtle-sketch-left.webp', 'image/webp'), ('app.css', 'text/css'), ('branding.css', 'text/css'),
             ('bpmn-viewport.js', 'text/javascript'), ('bpmn-editor.js', 'text/javascript'), ('bpmn-upload.js', 'text/javascript'),
             ('app.js', 'text/javascript'), ('catalog.js', 'text/javascript'),
         ):
