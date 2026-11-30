@@ -61,3 +61,16 @@ zusammengehörige Sicherung wiederhergestellt, statt blind alten Code gegen neue
   Versionskontrolle und atomare Transaktion bleiben für Schreibzugriffe maßgeblich.
 - Regressionstests vergleichen beide Sichtbarkeitsabfragen und begrenzen die spezifischen
   Verantwortlichen-/Diagrammabfragen, ohne die gesamte Seiten-Abfrageanzahl festzuschreiben.
+
+## Turtle und freigegebene Kennzahlendefinitionen ab 0.19.0
+
+- `process_views.TurtleSectionForm` / `turtle_edit`: erlaubte Felder je Bereich, signierter
+  Änderungsstand und Vergleich unter derselben Prozessbaum-Sperre wie Prozessschreibzugriffe.
+- `process_controls.turtle_summary`: maximal drei aktuelle interne Kennzahlen für QMBs;
+  Leser erhalten ausschließlich ausdrücklich ausgewählte Definitionen aus der Prozess-Lesefassung.
+- `db/035_turtle_kpi_snapshots.sql`: ersetzt die Prozessspeicherfunktion unter unveränderter
+  Signatur. Bei Veröffentlichung werden aktive Kennzahlen einschließlich Definition und Revision
+  datenbankseitig übernommen; vom Aufrufer mitgelieferte Snapshots werden verworfen.
+  Laufende Messwerte bleiben in `process_measurements` mit ihrer damaligen Definition.
+- `test_turtle_edit.py`: Bereichsbearbeitung, parallele Änderungen, Snapshot-Veröffentlichung,
+  fehlende/veraltete Messwerte und Trennung öffentlicher Definitionen von internen Messwerten.

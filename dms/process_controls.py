@@ -12,9 +12,9 @@ def decode(value):
     return json.loads(value) if isinstance(value, str) else value
 
 
-def controls(user, process):
+def controls(user, process, kind=None):
     require_qmb(user)
-    rows = s.query("SELECT c.*,u.display_name,m.id AS latest_id,m.measured_on AS latest_on,m.value AS latest_value,m.definition AS latest_definition FROM process_controls c LEFT JOIN users u ON u.id=(c.payload->>'owner_id')::bigint LEFT JOIN LATERAL (SELECT id,measured_on,value,definition FROM process_measurements WHERE control_id=c.id ORDER BY measured_on DESC,id DESC LIMIT 1) m ON c.kind='kpi' WHERE c.process_id=%s ORDER BY c.active DESC,lower(c.payload->>'title'),c.id", [process])
+    rows = s.query("SELECT c.*,u.display_name,m.id AS latest_id,m.measured_on AS latest_on,m.value AS latest_value,m.definition AS latest_definition FROM process_controls c LEFT JOIN users u ON u.id=(c.payload->>'owner_id')::bigint LEFT JOIN LATERAL (SELECT id,measured_on,value,definition FROM process_measurements WHERE control_id=c.id ORDER BY measured_on DESC,id DESC LIMIT 1) m ON c.kind='kpi' WHERE c.process_id=%s AND (%s IS NULL OR c.kind=%s) ORDER BY c.active DESC,lower(c.payload->>'title'),c.id", [process, kind, kind])
     today = date.today()
     for item in rows:
         item['data'] = decode(item['payload'])
@@ -60,3 +60,35 @@ def measure(user, target, day, value, note, expected):
         if getattr(error.__cause__, 'sqlstate', None) in ('P0001','P0002'):
             raise ValidationError('Messwert nicht gespeichert. Definition und Prozess müssen aktiv und unverändert sein. Datum darf nicht in der Zukunft liegen.') from error
         raise
+
+
+def turtle_summary(user, process, data):
+    """Published definitions for readers, current internal assessment for QMBs.
+
+    Snapshot publication is enforced in SQL. Measurements and unpublished metadata
+    are never included in the public return value.
+    """
+    from .policies import is_qmb
+    snapshots = {item['id']: item for item in data.get('kpi_definitions', [])}
+    if not is_qmb(user):
+        fields = ('title', 'description', 'unit', 'target', 'direction', 'interval_months')
+        published = [{'id': item['id'], 'data': {key: item['data'].get(key, '') for key in fields}}
+                     for item in snapshots.values() if item['data'].get('publish_in_turtle')]
+        return {'items': published[:3], 'more': max(0, len(published) - 3), 'rest': published[3:], 'internal': False}
+    items = [item for item in controls(user, process, 'kpi') if item['active']]
+    for item in items:
+        snapshot = snapshots.get(item['id'])
+        item['pending'] = not snapshot or snapshot['data'] != item['data']
+        if not item['latest']:
+            item['status'] = 'Messung überfällig' if item['overdue'] else 'Noch kein Messwert'
+            item['tone'] = 'missing'
+        elif item.get('definition_changed'):
+            item['status'], item['tone'] = 'Messwert gehört zu früherer Definition', 'missing'
+        elif item['overdue']:
+            item['status'], item['tone'] = 'Messwert veraltet', 'missing'
+        else:
+            item['status'] = 'Ziel erreicht' if item['met'] else 'Ziel verfehlt'
+            item['tone'] = 'met' if item['met'] else 'missed'
+    return {'items': items[:3], 'more': max(0, len(items) - 3),
+            'pending': any(item['pending'] for item in items) or set(snapshots) != {item['id'] for item in items},
+            'internal': True}

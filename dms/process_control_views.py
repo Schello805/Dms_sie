@@ -38,6 +38,7 @@ class ControlForm(AppForm):
             })
         else:
             self.fields.update({
+                'publish_in_turtle':forms.BooleanField(label='Definition in der öffentlichen Prozess-Turtle veröffentlichen',required=False,help_text='Wirkt erst nach Veröffentlichung des Prozesses. Messwerte bleiben QMB-intern.'),
                 'description':forms.CharField(label='Definition und Berechnung',widget=forms.Textarea,max_length=5000),
                 'source':forms.CharField(label='Datenquelle',max_length=500),
                 'unit':forms.CharField(label='Einheit',max_length=40,help_text='Zum Beispiel %, kWh/Stück oder Tage.'),
@@ -61,7 +62,7 @@ class ControlForm(AppForm):
 
 
 class MeasurementForm(AppForm):
-    measured_on = forms.DateField(label='Messdatum',initial=date.today,widget=forms.DateInput(attrs={'type':'date'},format='%Y-%m-%d'))
+    measured_on = forms.DateField(label='Messdatum / Periodenende',help_text='Bei Monatskennzahlen das Ende des ausgewerteten Monats angeben. Die Datenquelle wird aus der Kennzahlendefinition festgehalten.',initial=date.today,widget=forms.DateInput(attrs={'type':'date'},format='%Y-%m-%d'))
     value = forms.DecimalField(label='Messwert',max_digits=20,decimal_places=6)
     note = forms.CharField(label='Notiz',required=False,max_length=4000,widget=forms.Textarea,help_text='Ein weiterer Wert am selben Datum korrigiert die Anzeige; der ursprüngliche Wert bleibt erhalten. Eine Notiz ist optional.')
     revision = forms.IntegerField(widget=forms.HiddenInput,min_value=1)

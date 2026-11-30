@@ -1,0 +1,12 @@
+{% load process_numbers %}
+<article class="turtle-kpi">
+  <div class="turtle-cell-heading"><strong>{% if manager %}<a href="{% url 'process_measurements' current.id kpi.id %}">{{ kpi.data.title }}</a>{% else %}{{ kpi.data.title }}{% endif %}</strong>{% if manager %}<a href="{% url 'process_control_edit' current.id 'kpi' kpi.id %}" aria-label="Kennzahl {{ kpi.data.title }} bearbeiten">✎</a>{% endif %}</div>
+  <p>Ziel {% if kpi.data.direction == 'gte' %}≥{% else %}≤{% endif %} {{ kpi.data.target|compact_decimal }} {{ kpi.data.unit }} · alle {{ kpi.data.interval_months }} Monate</p>
+  {% if manager %}
+    {% if kpi.latest %}<p class="turtle-kpi-value">{{ kpi.latest.value|compact_decimal }} {{ kpi.measured_unit }} <small>· {{ kpi.latest.measured_on|date:'d.m.Y' }}</small></p>{% endif %}
+    <p class="turtle-kpi-status {{ kpi.tone }}">{{ kpi.status }}</p>
+    {% if kpi.pending %}<p class="muted">Definition noch nicht im Prozess veröffentlicht.</p>{% endif %}
+    <details><summary>Definition und Zuständigkeit</summary><p>{{ kpi.data.description|linebreaksbr }}</p><p>Quelle: {{ kpi.data.source }}</p><p>{{ kpi.display_name }} · Nächste Messung {{ kpi.due_on|date:'d.m.Y' }}</p></details>
+    <a class="turtle-kpi-action" href="{% url 'process_measurements' current.id kpi.id %}">Messwert erfassen / Verlauf →</a>
+  {% else %}<details><summary>Definition</summary><p>{{ kpi.data.description|linebreaksbr }}</p></details>{% endif %}
+</article>

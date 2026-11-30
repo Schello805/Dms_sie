@@ -1,0 +1,10 @@
+{% load process_numbers %}
+{% if kpis.internal %}<p class="muted turtle-kpi-note">Kennzahlen und Messwerte · intern für QMB</p>{% endif %}
+<div class="turtle-kpis">
+{% for kpi in kpis.items %}{% include 'dms/turtle_kpi_item.html' %}{% empty %}{% if manager %}<p class="muted">Noch keine aktive Kennzahl. Lege die wichtigsten Messgrößen für diesen Prozess fest.</p>{% endif %}{% endfor %}
+</div>
+{% if manager %}<div class="form-actions turtle-kpi-actions"><a class="button secondary" href="{% url 'process_control_new' current.id 'kpi' %}">+ Kennzahl</a><a href="{% url 'process_controls' current.id %}">{% if kpis.more %}{{ kpis.more }} weitere · {% endif %}Alle Kennzahlen</a></div>{% endif %}
+
+{% if not manager and kpis.rest %}<details class="turtle-kpi-more"><summary>{{ kpis.more }} weitere Kennzahlen</summary>{% for kpi in kpis.rest %}{% include 'dms/turtle_kpi_item.html' %}{% endfor %}</details>{% endif %}
+
+{% if manager and kpis.pending %}<p><a href="{% url 'process_turtle_edit' current.id 'criteria' %}">Definitionen prüfen / veröffentlichen →</a></p>{% endif %}

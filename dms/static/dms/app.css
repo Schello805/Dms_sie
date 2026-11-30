@@ -253,3 +253,5 @@ select[multiple]{width:100%;min-height:14rem;padding:.5rem;border:1px solid #bcc
 .process-search{display:flex;align-items:flex-end;gap:.75rem;flex-wrap:wrap}.process-search>div:first-child{flex:1;min-width:min(16rem,100%)}.process-search input{width:100%;min-height:40px}.process-search .filter-actions{padding:0;align-self:auto;flex-shrink:0}.process-search label{font-size:.85rem}@media(max-width:560px){.process-search .filter-actions{width:100%}}
 
 body.upload-embedded>header,body.upload-embedded>.site-footer{display:none}body.upload-embedded main{width:95%;margin:.5rem auto}body.upload-embedded .document-form{margin:0}
+
+.turtle-edit-form{max-width:850px}

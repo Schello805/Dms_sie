@@ -4,6 +4,21 @@ Lokales Dokumentenmanagement für das integrierte Managementsystem im Unternehme
 Planungsumfang: etwa 800 Benutzer, 30 Abteilungen und 1.000 Dokumente.
 Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
+## Release 0.19.0: Turtle direkt bearbeiten und Kennzahlen integrieren
+
+QMBs bearbeiten einzelne Turtle-Bereiche über den Bearbeiten-Link an jeder Kachel.
+Kleine Formulare erhalten die übrigen Angaben und verhindern das Überschreiben bei
+parallelen Änderungen. Dokumente lassen sich unter „Wie?“ aus dem DMS zuordnen.
+„Woran messen?“ zeigt bis zu drei aktive Kennzahlen mit Ziel, Datum und Messstatus;
+Messwerterfassung, Verlauf und weitere Kennzahlen sind direkt erreichbar.
+
+Die Prozessveröffentlichung hält Kennzahlendefinitionen in der unveränderlichen
+Prozessrevision fest. Messwerte bleiben separat und QMB-intern. Nur ausdrücklich
+markierte Definitionen erscheinen nach Veröffentlichung in der öffentlichen Turtle.
+Fehlende, veraltete oder zur früheren Definition gehörende Messwerte werden gekennzeichnet.
+Migration 0035 wird vom Linux-Updater angewendet; bestehende Prozesse müssen erst
+für die Aufnahme ihrer Kennzahlendefinitionen erneut veröffentlicht werden.
+
 ## Release 0.18.2: Übergeordneten Prozess im Input anzeigen
 
 Unterprozesse zeigen im linken Input-Bereich ihren veröffentlichten übergeordneten

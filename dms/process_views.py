@@ -2,6 +2,11 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.core import signing
+from django.db import transaction
+from django.urls import reverse
+import hashlib
+import json
 from django.http import Http404
 from django.shortcuts import redirect, render
 from . import processes, process_demo, demo_diagrams, company_processes, demo_process_io, services as s
@@ -94,3 +99,65 @@ def demo(request):
         messages.error(request,'Demo konnte nicht angelegt werden: '+ '; '.join(error.messages))
     else:messages.success(request,'Demo-Prozesse sind eingeblendet.' if process_demo.state()['visible'] else 'Demo-Prozesse sind für alle ausgeblendet. Die Daten bleiben erhalten.')
     return redirect('processes')
+
+
+TURTLE_SECTIONS = {
+    'people': ('Wer?', ('owner_id', 'responsibilities')),
+    'input': ('Input', ('inputs',)),
+    'output': ('Output', ('outputs',)),
+    'resources': ('Womit?', ('resources',)),
+    'methods': ('Wie?', ('methods', 'documents')),
+    'criteria': ('Woran messen?', ('criteria',)),
+    'process': ('Prozessbeschreibung', ('title', 'description')),
+}
+
+
+def _turtle_stamp(node):
+    state = json.dumps([node['draft'], node['active'], str(node['updated_at'])], sort_keys=True)
+    return hashlib.sha256(state.encode()).hexdigest()
+
+
+class TurtleSectionForm(ProcessForm):
+    expected = forms.CharField(widget=forms.HiddenInput)
+
+    def __init__(self, *args, section, **kwargs):
+        super().__init__(*args, **kwargs)
+        keep = (*TURTLE_SECTIONS[section][1], 'reason', 'expected')
+        self.fields = {key: self.fields[key] for key in keep}
+
+
+@login_required
+def turtle_edit(request, target, section):
+    require_qmb(request.user)
+    if section not in TURTLE_SECTIONS:
+        raise Http404
+    current = next((node for node in processes.nodes(True, target) if node['id'] == target), None)
+    if current is None:
+        raise Http404
+    initial = {**current['draft'], 'expected': signing.dumps(
+        {'id': target, 'stamp': _turtle_stamp(current)}, salt='turtle-edit')}
+    form = TurtleSectionForm(request.POST or None, initial=initial, section=section)
+    if request.method == 'POST' and form.is_valid():
+        try:
+            expected = signing.loads(form.cleaned_data['expected'], salt='turtle-edit', max_age=86400)
+            with transaction.atomic():
+                s.query("SELECT pg_advisory_xact_lock(hashtext('ims-process-tree'))")
+                latest = next((node for node in processes.nodes(True, target) if node['id'] == target), None)
+                if latest is None or expected != {'id': target, 'stamp': _turtle_stamp(latest)}:
+                    raise ValidationError('Der Prozess wurde inzwischen geändert. Bitte neu öffnen; deine Eingaben wurden nicht gespeichert.')
+                data = dict(latest['draft'])
+                data.update({key: form.cleaned_data[key] for key in TURTLE_SECTIONS[section][1]})
+                processes.save(request.user, target, latest['parent_id'], latest['code'], data,
+                               request.POST.get('action') == 'publish', latest['active'], form.cleaned_data['reason'])
+        except signing.BadSignature:
+            form.add_error(None, 'Das Formular ist abgelaufen oder ungültig. Bitte neu öffnen.')
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, 'Turtle veröffentlicht.' if request.POST.get('action') == 'publish'
+                             else 'Turtle-Arbeitsstand gespeichert. Die Lesefassung bleibt erhalten.')
+            return redirect(reverse('process_detail', args=[target]) + '?turtle=1')
+    from . import process_controls
+    definitions = [item for item in process_controls.controls(request.user, target, 'kpi') if item['active']] if section == 'criteria' else []
+    return render(request, 'dms/turtle_edit.html', {
+        'definitions': definitions, 'form': form, 'current': current, 'section': section, 'section_title': TURTLE_SECTIONS[section][0]})

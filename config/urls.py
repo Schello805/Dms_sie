@@ -18,6 +18,7 @@ urlpatterns = [
     path('processes/',process_views.landscape,name='processes'),
     path('processes/new/',process_views.edit,name='process_new'),
     path('processes/<int:target>/',process_views.landscape,name='process_detail'),
+    path('processes/<int:target>/turtle/<str:section>/',process_views.turtle_edit,name='process_turtle_edit'),
     path('processes/<int:target>/edit/',process_views.edit,name='process_edit'),
     path('management/responsibilities/',responsibility_views.overview,name='responsibilities'),
     path('help/',TemplateView.as_view(template_name='dms/help.html',http_method_names=['get','head','options']),name='help'),
