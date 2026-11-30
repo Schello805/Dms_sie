@@ -40,39 +40,42 @@ def assert_fitted(page):
    (right-left>=canvas.width*.7||bottom-top>=canvas.height*.7);
  }""",timeout=10000)
 
-def drag_touch(page,box,engine='chromium'):
+def drag_touch(page,box,engine='chromium',dx=45,dy=35):
  x,y=box['x']+box['width']/2,box['y']+box['height']/2
  if engine=='chromium':
   session=page.context.new_cdp_session(page)
   try:
    session.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y}]})
-   for step in range(1,13):session.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+45*step/12,'y':y+35*step/12}]})
+   for step in range(1,13):session.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+dx*step/12,'y':y+dy*step/12}]})
    session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
   finally:session.detach()
  else:
-  page.evaluate("""async ({x,y})=>{
+  page.evaluate("""async ({x,y,dx,dy})=>{
    const target=document.elementFromPoint(x,y);
    const send=(type,px,py)=>{const point={identifier:17,target,clientX:px,clientY:py,pageX:px+scrollX,pageY:py+scrollY};const event=document.createEvent('TouchEvent');event.initEvent(type,true,true);Object.defineProperties(event,{touches:{value:type==='touchend'?[]:[point]},targetTouches:{value:type==='touchend'?[]:[point]},changedTouches:{value:[point]}});target.dispatchEvent(event);};
    send('touchstart',x,y);
-   for(let step=1;step<=12;step++){send('touchmove',x+45*step/12,y+35*step/12);await new Promise(requestAnimationFrame);}
-   send('touchend',x+45,y+35);
-  }""",{'x':x,'y':y})
+   for(let step=1;step<=12;step++){send('touchmove',x+dx*step/12,y+dy*step/12);await new Promise(requestAnimationFrame);}
+   send('touchend',x+dx,y+dy);
+  }""",{'x':x,'y':y,'dx':dx,'dy':dy})
 
 
 def verify_box_drag(page,touch=False,engine='chromium'):
  expect(page.locator('#flow-select')).to_be_enabled()
  page.locator('#flow-select').click()
  expect(page.locator('#flow-select')).to_have_attribute('aria-pressed','true')
- shape=page.locator('[data-element-id^=HB_Other_] .djs-hit-all').first if page.locator('[data-element-id^=HB_Other_]').count() else page.locator('.djs-shape .djs-hit-all').first
+ # Keep the isolated-box check away from auto-scroll edges and inside its group.
+ handbook=bool(page.locator('[data-element-id=HB_FINANCE]').count())
+ shape=page.locator('[data-element-id=HB_FINANCE] .djs-hit-all') if handbook else page.locator('.djs-shape .djs-hit-all').first
+ dx,dy=(20,0) if handbook else (45,35)
  shape_id=shape.evaluate("el=>el.closest('.djs-element').dataset.elementId")
  bounds="""()=>{const root=new DOMParser().parseFromString(JSON.parse(document.querySelector('#bpmn-config').textContent).xml,'text/xml');return Object.fromEntries([...root.getElementsByTagNameNS('*','BPMNShape')].map(shape=>{const bounds=shape.getElementsByTagNameNS('*','Bounds')[0];return [shape.getAttribute('bpmnElement'),['x','y'].map(key=>Number(bounds.getAttribute(key)))];}));}"""
  original=page.evaluate(bounds)
  camera=page.locator('#bpmn-canvas .viewport').get_attribute('transform')
  box=shape.bounding_box()
- if touch:drag_touch(page,box,engine)
+ if touch:drag_touch(page,box,engine,dx,dy)
  else:
   page.mouse.move(box['x']+box['width']/2,box['y']+box['height']/2)
-  page.mouse.down();page.mouse.move(box['x']+box['width']/2+45,box['y']+box['height']/2+35,steps=12);page.mouse.up()
+  page.mouse.down();page.mouse.move(box['x']+box['width']/2+dx,box['y']+box['height']/2+dy,steps=12);page.mouse.up()
  expect(page.locator('#bpmn-status')).to_have_text('Ungespeicherte Änderungen.')
  assert page.locator('#bpmn-canvas .viewport').get_attribute('transform')==camera,'Dragging a box moved the entire viewport'
  page.get_by_role('button',name='Arbeitsstand speichern',exact=True).click()
