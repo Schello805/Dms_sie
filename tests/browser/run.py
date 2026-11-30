@@ -63,7 +63,7 @@ def verify_box_drag(page,touch=False,engine='chromium'):
  expect(page.locator('#flow-select')).to_be_enabled()
  page.locator('#flow-select').click()
  expect(page.locator('#flow-select')).to_have_attribute('aria-pressed','true')
- shape=page.locator('[data-element-id=HB_STRATEGY] .djs-hit-all') if page.locator('[data-element-id=HB_STRATEGY]').count() else page.locator('.djs-shape .djs-hit-all').first
+ shape=page.locator('[data-element-id^=HB_Other_] .djs-hit-all').first if page.locator('[data-element-id^=HB_Other_]').count() else page.locator('.djs-shape .djs-hit-all').first
  shape_id=shape.evaluate("el=>el.closest('.djs-element').dataset.elementId")
  bounds="""()=>{const root=new DOMParser().parseFromString(JSON.parse(document.querySelector('#bpmn-config').textContent).xml,'text/xml');return Object.fromEntries([...root.getElementsByTagNameNS('*','BPMNShape')].map(shape=>{const bounds=shape.getElementsByTagNameNS('*','Bounds')[0];return [shape.getAttribute('bpmnElement'),['x','y'].map(key=>Number(bounds.getAttribute(key)))];}));}"""
  original=page.evaluate(bounds)

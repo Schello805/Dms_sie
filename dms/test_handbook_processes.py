@@ -39,10 +39,11 @@ class HandbookProcessTests(TestCase):
         self.assertEqual([item.get('name') for item in groups], ['Managementprozesse', 'Kernprozesse', 'Unterstützungsprozesse'])
         shapes = {shape.get('bpmnElement'): shape for shape in root.findall('.//{'+bpmn.DI+'}BPMNShape')}
         self.assertEqual(shapes['HB_CORE'].get('{'+handbook.BIOC+'}fill'), '#d1e9ce')
-        for _, title in handbook.MANAGEMENT + handbook.SUPPORT:
-            self.assertIn(title, xml)
-        self.assertIn('Lieferung', xml)
-        self.assertIn('Dienstleistung', xml)
+        for suffix, title in handbook.MANAGEMENT + handbook.SUPPORT:
+            self.assertIn(f'IMS-PROCESS-ID:{by_code[handbook.PREFIX+suffix]["id"]}', xml)
+            self.assertEqual(by_code[handbook.PREFIX+suffix]['data']['title'], title)
+        self.assertIn('Liefer-\nung', xml)
+        self.assertIn('Dienst-\nleistung', xml)
         for key in ('SALES', 'DEVELOPMENT', 'OPERATIONS', 'SERVICE'):
             identifier = by_code[handbook.PREFIX+key]['id']
             self.assertEqual(self.client.get(f'/processes/{identifier}/').status_code, 200)

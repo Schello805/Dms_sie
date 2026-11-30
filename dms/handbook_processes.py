@@ -114,20 +114,20 @@ def overview(nodes, include_other=True, unlinked=None):
         if label:
             label_id = 'HB_Label_' + key
             annotation = demo_diagrams.child(root, 'bpmn:textAnnotation', {'id': label_id})
-            demo_diagrams.child(annotation, 'bpmn:text', text=label)
+            demo_diagrams.child(annotation, 'bpmn:text', text={'Lieferung':'Liefer-\nung','Dienstleistung':'Dienst-\nleistung'}.get(label, label))
             visual = demo_diagrams.child(plane, 'bpmndi:BPMNShape', {'id': 'Shape_'+label_id, 'bpmnElement': label_id})
             x, y = points[-1]
             if source == 'CustomerInput':
-                box = (82, y-34, 43, 30)
+                box = (77, y-37, 70, 32)
             else:
-                box = (970, y-38, 50, 35)
+                box = (943, y-42, 76, 39)
             demo_diagrams.child(visual, 'dc:Bounds', dict(zip(('x','y','width','height'), map(str, box))))
     for key, title, _ in GROUPS:
         node = by_code.get(PREFIX + key)
         if node is None:
             continue
-        box = {'MANAGEMENT': (100, 20, 900, 110), 'CORE': (100, 180, 900, 350),
-               'SUPPORT': (100, 580, 900, 150)}[key]
+        box = {'MANAGEMENT': (100, 10, 900, 100), 'CORE': (100, 145, 900, 310),
+               'SUPPORT': (100, 490, 900, 140)}[key]
         container = shape(key, node['data']['title'], box, fill='#d1e9ce' if key == 'CORE' else '#f5f7f4', node=node, expanded=True)
         if key != 'CORE':
             items = MANAGEMENT if key == 'MANAGEMENT' else SUPPORT
@@ -136,12 +136,17 @@ def overview(nodes, include_other=True, unlinked=None):
                 if item is None:
                     continue
                 x = 115 + (index % 5)*176
-                y = 59 if key == 'MANAGEMENT' else 618 + (index//5)*48
-                shape(suffix, item['data']['title'], (x, y, 165, 48 if key == 'MANAGEMENT' else 43), container, node=item)
+                y = 45 if key == 'MANAGEMENT' else 525 + (index//5)*49
+                labels = {'HR-STRATEGIC':'Strategisches\nPersonalmanagement', 'COMPLAINTS':'Reklamations-\nmanagement',
+                          'HR-OPERATIVE':'Operatives\nPersonalmanagement', 'SUPPLIERS':'Lieferanten-\nmanagement',
+                          'IMPROVEMENT':'Kontinuierlicher\nVerbesserungsprozess'}
+                title = item['data']['title']
+                display_title = labels.get(suffix, title) if title == dict(MANAGEMENT + SUPPORT).get(suffix) else title
+                shape(suffix, display_title, (x, y, 165, 50 if key == 'MANAGEMENT' else 44), container, node=item)
         else:
-            boxes = {'SALES': (320, 218, 650, 50), 'DEVELOPMENT': (320, 290, 650, 62),
-                     'OPERATIONS': (320, 370, 650, 65), 'SERVICE': (320, 450, 650, 60),
-                     'CUSTOMER-SERVICE': (125, 290, 145, 66), 'SERVICE-CENTER': (125, 435, 145, 66)}
+            boxes = {'SALES': (320, 180, 620, 45), 'DEVELOPMENT': (320, 235, 620, 60),
+                     'OPERATIONS': (320, 305, 620, 60), 'SERVICE': (320, 375, 620, 60),
+                     'CUSTOMER-SERVICE': (125, 235, 145, 66), 'SERVICE-CENTER': (125, 369, 145, 66)}
             subtitles = {'DEVELOPMENT': '\nProduktentwicklung · SW-Entwicklung\n(Herrieden, Ilmenau)',
                          'OPERATIONS': '\nPlanung · Einkauf · Produktion (Herrieden, Oelsnitz) · Logistik',
                          'SERVICE': '\nInnendienst · Hotline · 2nd Level Support · SvO'}
@@ -150,31 +155,34 @@ def overview(nodes, include_other=True, unlinked=None):
                 if item is not None:
                     shape(suffix, item['data']['title'] + subtitles.get(suffix, ''), boxes[suffix], container,
                           fill='#b1d76c' if suffix in ('SALES', 'CUSTOMER-SERVICE', 'SERVICE-CENTER') else '#8cc6a0' if suffix == 'DEVELOPMENT' else '#e4f0d8', node=item)
-    shape('CustomerInput', 'Kunde', (20, 200, 60, 310), fill='#75bc68')
-    shape('CustomerOutput', 'Kunde', (1020, 200, 60, 310), fill='#75bc68')
+    shape('CustomerInput', 'Kunde', (20, 166, 60, 270), fill='#75bc68')
+    shape('CustomerOutput', 'Kunde', (1020, 166, 60, 270), fill='#75bc68')
     if 'CORE' in bounds:
         for key, a, b in [('Govern', 'MANAGEMENT', 'CORE'), ('Enable', 'CORE', 'SUPPORT')]:
             if a in bounds and b in bounds:
                 box = bounds[a]; target = bounds[b]
                 link(key, a, b, [(550, box[1]+box[3]), (550, target[1])], both=True)
     if 'CUSTOMER-SERVICE' in bounds:
-        link('Request', 'CustomerInput', 'CUSTOMER-SERVICE', [(80, 322), (125, 322)], 'Anfrage')
+        source = bounds['CUSTOMER-SERVICE']; sy = source[1]+source[3]/2
+        link('Request', 'CustomerInput', 'CUSTOMER-SERVICE', [(80, sy), (125, sy)], 'Anfrage')
         for suffix in ('SALES', 'DEVELOPMENT', 'OPERATIONS'):
             if suffix in bounds:
                 box = bounds[suffix]; cy = box[1]+box[3]/2
-                link('Request_'+suffix, 'CUSTOMER-SERVICE', suffix, [(270, 322), (298, 322), (298, cy), (320, cy)])
+                link('Request_'+suffix, 'CUSTOMER-SERVICE', suffix, [(270, sy), (298, sy), (298, cy), (320, cy)])
     if 'SERVICE-CENTER' in bounds and 'SERVICE' in bounds:
-        link('Call', 'CustomerInput', 'SERVICE-CENTER', [(80, 467), (125, 467)], 'Call')
-        link('ServiceCall', 'SERVICE-CENTER', 'SERVICE', [(270, 467), (300, 467), (300, 480), (320, 480)])
+        source = bounds['SERVICE-CENTER']; sy = source[1]+source[3]/2
+        target = bounds['SERVICE']; ty = target[1]+target[3]/2
+        link('Call', 'CustomerInput', 'SERVICE-CENTER', [(80, sy), (125, sy)], 'Call')
+        link('ServiceCall', 'SERVICE-CENTER', 'SERVICE', [(270, sy), (300, sy), (300, ty), (320, ty)])
     for suffix, label in [('OPERATIONS', 'Lieferung'), ('SERVICE', 'Dienstleistung')]:
         if suffix in bounds:
             box = bounds[suffix]; cy = box[1]+box[3]/2
-            link('Output_'+suffix, suffix, 'CustomerOutput', [(970, cy), (1020, cy)], label)
+            link('Output_'+suffix, suffix, 'CustomerOutput', [(940, cy), (1020, cy)], label)
     if include_other:
         others = [node for node in nodes if not node.get('demo') and node['parent_id'] is None]
         for index, node in enumerate(others):
-            row, col = divmod(index, 4)
-            shape('Other_'+str(node['id']), node['data']['title'], (100+col*235, 780+row*100, 220, 80), node=node)
+            column, row = divmod(index, 6)
+            shape('Other_'+str(node['id']), node['data']['title'], (1120+column*240, 20+row*100, 220, 80), node=node)
     return ET.tostring(definitions, encoding='unicode', xml_declaration=True)
 
 
