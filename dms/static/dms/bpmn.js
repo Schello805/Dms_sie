@@ -169,6 +169,7 @@
     byId('flow-step-title').textContent=element.businessObject.name || 'Prozessschritt';
     const kind=element.type.replace('bpmn:','');
     byId('flow-step-type').textContent=({Task:'Aufgabe',CallActivity:'Verknüpfter Prozess',ExclusiveGateway:'Entscheidung',StartEvent:'Beginn',EndEvent:'Ende',SubProcess:'Unterprozess'})[kind] || 'Prozessschritt';
+    const turtle=byId('flow-step-turtle');turtle.replaceChildren();turtle.hidden=true;
     const description=byId('flow-step-description');
     description.textContent=BpmnTools.description(element);
     const actions=byId('flow-step-actions');actions.replaceChildren();
@@ -182,11 +183,24 @@
       actions.append(button);
     };
     if(process) {
+      turtle.hidden=false;turtle.textContent='Input und Output werden geladen …';
       action('Unterprozess öffnen',process);
       detailsRequest=new AbortController();
       fetch(process.info_url,{credentials:'same-origin',signal:detailsRequest.signal,cache:'no-store'}).then(response=>response.ok?response.json():null).then(info=>{
-        if(info && readerSelected===element.id && !description.textContent) description.textContent=info.description || '';
-      }).catch(()=>{});
+        if(readerSelected!==element.id)return;
+        if(!info)throw new Error('Prozess nicht zugänglich.');
+        if(!description.textContent)description.textContent=info.description||'';
+        turtle.replaceChildren();
+        const field=(label,value,container=turtle)=>{const heading=document.createElement('h3'),text=document.createElement('p');heading.textContent=label;text.textContent=value||'Nicht hinterlegt.';container.append(heading,text);};
+        field('Input',info.inputs);field('Output',info.outputs);
+        for(const [label,items,key] of [['Output vorgelagerter Prozesse',info.previous,'outputs'],['Input nachgelagerter Prozesse',info.following,'inputs']]){
+          if(!items?.length)continue;
+          const group=document.createElement('section'),heading=document.createElement('h3');heading.textContent=label;group.append(heading);
+          for(const item of items){const link=document.createElement('a'),text=document.createElement('p');link.textContent=item.title;link.href=item.url+'?turtle=1';text.textContent=item[key]||'Nicht hinterlegt.';group.append(link,text);}
+          turtle.append(group);
+        }
+        const link=document.createElement('a');link.className='button secondary';link.href=info.url+'?turtle=1';link.textContent='Prozess-Turtle öffnen';turtle.append(link);
+      }).catch(error=>{if(readerSelected===element.id&&error.name!=='AbortError')turtle.textContent='Turtle-Angaben konnten nicht geladen werden.';});
     }
     for(const documentTarget of documentTargets)action(documentTarget.preview_url?'Dokument ansehen':'Dokument öffnen',documentTarget,documentTarget.preview_url?()=>preview(documentTarget):null);
     if((ids.PROCESS&&!process)||(BpmnTools.documentIds(element).length>documentTargets.length)) {const text=document.createElement('p');text.textContent='Eine Verknüpfung ist derzeit nicht zugänglich.';actions.append(text);}
@@ -366,6 +380,7 @@
     ready = true; naturalView(); annotate(); dirty = !!config.initialDirty;restore();restoring=false;
     status(result.warnings.length ? 'Diagramm geladen mit Hinweisen: ' + result.warnings.map(w => w.message).join('; ') : config.edit ? 'Editor bereit. Änderungen werden nicht automatisch gespeichert.' : 'Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht');
     if(config.initialDirty){status('Unternehmensstruktur geladen. Noch nicht gespeichert oder veröffentlicht.');const url=new URL(location.href);url.searchParams.delete('structure');history.replaceState(null,'',url.pathname+url.search+url.hash);}
+    if(config.showTurtle&&byId('flow-info'))byId('flow-info').showModal();
     byId('bpmn-canvas').dispatchEvent(new CustomEvent('bpmn-ready'));
   });
 })();

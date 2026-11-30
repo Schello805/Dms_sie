@@ -1,7 +1,7 @@
 from django.utils import timezone
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import DatabaseError, transaction
-from django.test import TestCase
+from django.test import TestCase, SimpleTestCase
 from . import tests as fixtures, services as s, processes, bpmn, process_demo, process_map
 
 
@@ -306,3 +306,56 @@ class BpmnTests(TestCase):
         loaded=self.client.get('/processes/?edit=1&structure=company')
         self.assertIn('Betrieb der Firma',loaded.context['config']['xml'])
         self.assertEqual(loaded.context['config']['expected'],model['edit_version'])
+
+    def test_turtle_handoffs_use_published_diagrams_and_metadata(self):
+        from . import process_turtle,demo_diagrams
+        self.enable_runtime_role()
+        def make(code,title,**extra):
+            data=dict(title=title,description='Beschreibung',owner_id=s.actor(self.author),inputs='',outputs='',resources='',methods='',criteria='')
+            data.update(extra)
+            return processes.save(self.reviewer,None,None,code,data,True,True,'')
+        before=make('TURTLE-A','Auftrag klären',outputs='Geklärter Auftrag')
+        target=make('TURTLE-B','Produzieren',inputs='Auftrag und Material',outputs='Freigegebenes Gerät',resources='Montageplatz',methods='Arbeitsanweisung',criteria='Prüfung bestanden')
+        after=make('TURTLE-C','Ausliefern',inputs='Freigegebenes Gerät und Lieferadresse')
+        container=make('TURTLE-FLOW','Umsatzablauf')
+        xml=demo_diagrams.build(dict(title='Umsatzablauf',code='TURTLE-FLOW'),[dict(id=before,title='Auftrag klären'),dict(id=target,title='Produzieren'),dict(id=after,title='Ausliefern')])
+        bpmn.save(self.reviewer,container,xml,0,True)
+        response=self.client.get(f'/processes/{target}/step-info/')
+        self.assertEqual(response.status_code,200)
+        info=response.json()
+        self.assertEqual(info['inputs'],'Auftrag und Material')
+        self.assertEqual(info['resources'],'Montageplatz')
+        self.assertEqual(info['previous'][0]['outputs'],'Geklärter Auftrag')
+        self.assertEqual(info['following'][0]['inputs'],'Freigegebenes Gerät und Lieferadresse')
+        page=self.client.get(f'/processes/{target}/?turtle=1')
+        self.assertTrue(page.context['config']['showTurtle'])
+        self.assertContains(page,'Prüfung bestanden')
+        self.assertNotContains(page,'Turtle-Angaben bearbeiten')
+        draft=dict(title='Vertraulicher Arbeitsstand',description='Entwurf',owner_id=s.actor(self.author),outputs='NICHT FREIGEGEBEN')
+        processes.save(self.reviewer,before,None,'TURTLE-A',draft,False,True,'')
+        bpmn.save(self.reviewer,container,bpmn.EMPTY,1,False)
+        self.assertEqual(self.client.get(f'/processes/{target}/step-info/').json()['previous'][0]['outputs'],'Geklärter Auftrag')
+        processes.save(self.reviewer,before,None,'TURTLE-A',draft,False,False,'')
+        self.assertEqual(self.client.get(f'/processes/{target}/step-info/').json()['previous'],[])
+        self.client.force_login(self.reviewer)
+        self.assertContains(self.client.get(f'/processes/{target}/?turtle=1'),'Turtle-Angaben bearbeiten')
+        self.assertContains(self.client.get(f'/processes/{target}/edit/'),'name="criteria"')
+
+
+
+class TurtleGraphTests(SimpleTestCase):
+    def test_gateways_cycles_hidden_steps_and_hierarchy_are_distinguished(self):
+        from .process_turtle import neighbours
+        def xml(middle='exclusiveGateway',association=False):
+            return f'''<definitions xmlns="{bpmn.BPMN}"><process>
+            <task id="A"><documentation>IMS-PROCESS-ID:1</documentation></task>
+            <{middle} id="G"/><task id="B"><documentation>IMS-PROCESS-ID:2</documentation></task>
+            <sequenceFlow sourceRef="G" targetRef="G"/>
+            <{'association' if association else 'sequenceFlow'} sourceRef="A" targetRef="G"/>
+            <sequenceFlow sourceRef="G" targetRef="B"/></process></definitions>'''
+        self.assertEqual(neighbours(xml(),2,{1,2}),({1},set()))
+        self.assertEqual(neighbours(xml(),1,{1,2}),(set(),{2}))
+        self.assertEqual(neighbours(xml(),2,{2}),(set(),set()))
+        self.assertEqual(neighbours(xml(middle='task'),2,{1,2}),(set(),set()))
+        self.assertEqual(neighbours(xml(association=True),2,{1,2}),(set(),set()))
+        self.assertEqual(neighbours('<bad>',2,{1,2}),(set(),set()))

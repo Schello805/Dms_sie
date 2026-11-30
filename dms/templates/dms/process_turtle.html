@@ -1,0 +1,14 @@
+<section class="process-turtle" aria-label="Prozess-Turtle">
+  <div class="turtle-cell turtle-people"><h3>Wer?</h3><p><strong>Verantwortlich:</strong> {{ turtle.owner }}</p><p>{{ turtle.responsibilities|default:'Weitere Rollen sind nicht hinterlegt.'|linebreaksbr }}</p></div>
+  <div class="turtle-cell turtle-center"><h2>{{ turtle.title }}</h2><p>{{ current.code }} · {% if current.live %}Prozessversion {{ current.revision }}{% else %}Entwurf{% endif %}</p>{% if manager %}<a class="button secondary" href="{% url 'process_edit' current.id %}">Turtle-Angaben bearbeiten</a>{% endif %}</div>
+  <div class="turtle-cell turtle-resources"><h3>Womit?</h3><p>{{ turtle.resources|default:'Ressourcen und Arbeitsmittel sind nicht hinterlegt.'|linebreaksbr }}</p></div>
+  <div class="turtle-cell turtle-input"><h3>Input <span aria-hidden="true">→</span></h3><p>{{ turtle.inputs|default:'Noch kein Input hinterlegt.'|linebreaksbr }}</p></div>
+  <div class="turtle-cell turtle-output"><h3><span aria-hidden="true">→</span> Output</h3><p>{{ turtle.outputs|default:'Noch kein Output hinterlegt.'|linebreaksbr }}</p></div>
+  <div class="turtle-cell turtle-methods"><h3>Wie?</h3><p>{{ turtle.methods|default:'Methoden und Vorgaben sind nicht hinterlegt.'|linebreaksbr }}</p></div>
+  <div class="turtle-cell turtle-criteria"><h3>Woran messen?</h3><p>{{ turtle.criteria|default:'Erfolgskriterien sind nicht hinterlegt.'|linebreaksbr }}</p></div>
+</section>
+<div class="turtle-handoffs">
+  <section><h3>Vorgelagerte Prozesse · deren Output</h3>{% for item in turtle.previous %}<article><a href="{{ item.url }}?turtle=1">{{ item.code }} · {{ item.title }}</a><p>{{ item.outputs|default:'Noch kein Output hinterlegt.'|linebreaksbr }}</p></article>{% empty %}<p class="muted">Kein vorgelagerter Prozess im veröffentlichten Ablauf verknüpft.</p>{% endfor %}</section>
+  <section><h3>Nachgelagerte Prozesse · deren Input</h3>{% for item in turtle.following %}<article><a href="{{ item.url }}?turtle=1">{{ item.code }} · {{ item.title }}</a><p>{{ item.inputs|default:'Noch kein Input hinterlegt.'|linebreaksbr }}</p></article>{% empty %}<p class="muted">Kein nachgelagerter Prozess im veröffentlichten Ablauf verknüpft.</p>{% endfor %}</section>
+</div>
+<details class="flow-information"><summary>Beschreibung, Dokumente und Normbezug</summary><p>{{ turtle.description|default:'Keine Beschreibung hinterlegt.'|linebreaksbr }}</p>{% for document in documents %}<p><a href="/d/{{ document.kind_slug }}/{{ document.number_slug }}/">{{ document.number }} · {{ document.title }}</a></p>{% endfor %}{% for reference in references %}<p>{{ reference.name }} · {{ reference.edition }} · {{ reference.reference }} · {{ reference.label }}</p>{% endfor %}</details>

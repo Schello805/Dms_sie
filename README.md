@@ -4,6 +4,18 @@ Lokales Dokumentenmanagement für das integrierte Managementsystem im Unternehme
 Planungsumfang: etwa 800 Benutzer, 30 Abteilungen und 1.000 Dokumente.
 Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
+## Release 0.16.0: Prozess-Turtle und sichtbare Übergaben
+
+„Prozess-Turtle“ zeigt Input, Output, Verantwortliche, Ressourcen, Methoden und
+Erfolgskriterien kompakt am jeweiligen Prozess. Beim Anklicken eines verknüpften
+Kästchens sind Input und Output auch direkt in den Schrittdetails sichtbar.
+Vorgelagerte Prozesse erscheinen mit ihrem veröffentlichten Output, nachgelagerte
+mit ihrem Input. Die Zuordnung verwendet veröffentlichte BPMN-Ablaufverbindungen;
+Hierarchiezuordnungen erzeugen keine zeitlichen Vorgänger. Verzweigungen werden
+berücksichtigt, versteckte Prozesse und unveröffentlichte Zeichnungen nicht durchlaufen.
+Der QMB pflegt die optionalen Angaben im Bereich „Prozess-Turtle“ der Prozessbearbeitung.
+Die Daten gehören zur bestehenden versionierten Prozessbeschreibung; keine Migration nötig.
+
 ## Release 0.15.1: Einzelne Kästchen mit Maus und Touch verschieben
 
 Im Editor sind „Kästchen verschieben“ und „Ansicht verschieben“ jetzt ausdrücklich

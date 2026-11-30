@@ -6,7 +6,7 @@ from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_safe
-from . import bpmn, processes, process_demo, process_map, services as s, bpmn_documents, company_processes
+from . import bpmn, processes, process_demo, process_map, services as s, bpmn_documents, company_processes, process_turtle
 from .previews import MAX_TEXT_PREVIEW_BYTES, is_previewable
 from .policies import is_qmb, require_qmb
 
@@ -67,8 +67,8 @@ def diagram(request,target=None):
         owner=owners[0]['display_name'] if owners else 'Nicht zugeordnet'
         linked_documents=s.query('''SELECT d.number,v.title,l.kind_slug,l.number_slug FROM documents d JOIN document_versions v ON v.id=current_release(d.id) JOIN document_links l ON l.document_id=d.id WHERE d.id=ANY(%s::bigint[]) AND ((NOT d.login_required) OR can_read_version(%s,v.id)) ORDER BY d.number''',[current['data'].get('documents',[]),uid])
         references=s.query('SELECT s.name,s.edition,r.reference,r.label FROM standard_references r JOIN standards s ON s.id=r.standard_id WHERE r.id=ANY(%s::bigint[]) ORDER BY s.name,r.reference',[current['data'].get('references',[])])
-    config={'initialDirty':structure,'xml':xml or (bpmn.EMPTY if edit else ''),'edit':edit,'expected':model['edit_version'] if model else 0,'processes':choices,'documents':document_choices,'url':reverse('process_bpmn',args=[target]) if target else request.path,'code':current['code'] if current else 'Prozesslandkarte','parent_url':reverse('process_detail',args=[current['parent_id']]) if current and current['parent_id'] else reverse('processes'),'navigation':navigation,'stateKey':str(target or 'map'),'documents_url':reverse('process_bpmn_documents',args=[target]) if edit and target else reverse('process_map_documents') if edit else None,'upload_url':reverse('create')+'?process_upload=1' if edit else None}
-    return render(request,'dms/bpmn.html',{'owner':owner,'search':search,'demo_state':demo_state,'documents':linked_documents,'references':references,'crumbs':crumbs,'current':current,'manager':manager,'edit':edit,'config':config,'history':history,'has_draft':bool(model and model['draft_xml']!=model['live_xml']),'revision':model['revision'] if model else 0})
+    config={'showTurtle':request.GET.get('turtle')=='1' and bool(current),'initialDirty':structure,'xml':xml or (bpmn.EMPTY if edit else ''),'edit':edit,'expected':model['edit_version'] if model else 0,'processes':choices,'documents':document_choices,'url':reverse('process_bpmn',args=[target]) if target else request.path,'code':current['code'] if current else 'Prozesslandkarte','parent_url':reverse('process_detail',args=[current['parent_id']]) if current and current['parent_id'] else reverse('processes'),'navigation':navigation,'stateKey':str(target or 'map'),'documents_url':reverse('process_bpmn_documents',args=[target]) if edit and target else reverse('process_map_documents') if edit else None,'upload_url':reverse('create')+'?process_upload=1' if edit else None}
+    return render(request,'dms/bpmn.html',{'turtle':process_turtle.details(request.user,target,current) if current else None,'owner':owner,'search':search,'demo_state':demo_state,'documents':linked_documents,'references':references,'crumbs':crumbs,'current':current,'manager':manager,'edit':edit,'config':config,'history':history,'has_draft':bool(model and model['draft_xml']!=model['live_xml']),'revision':model['revision'] if model else 0})
 
 
 @require_safe
@@ -86,10 +86,7 @@ def document_preview(request,document):
 
 @require_safe
 def step_info(request,target):
-    nodes=processes.nodes(is_qmb(request.user),target)
-    current=next((node for node in nodes if node['id']==target),None)
-    if current is None:raise Http404
-    return JsonResponse({'title':current['data']['title'],'description':current['data'].get('description','')[:2000]})
+    return JsonResponse(process_turtle.details(request.user,target))
 
 
 @require_safe
