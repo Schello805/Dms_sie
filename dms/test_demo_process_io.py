@@ -82,3 +82,15 @@ class DemoHandoffTests(TestCase):
             self.assertEqual(self.client.post('/processes/demo/',{'action':'handoffs'}).status_code,403)
         self.client.force_login(self.reviewer)
         self.assertEqual(self.client.post('/processes/demo/',{'action':'handoffs'}).status_code,302)
+
+    def test_unchanged_upgrade_reads_all_candidate_diagrams_once(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        self.enable_runtime_role()
+        company_processes.ensure(self.reviewer)
+        with CaptureQueriesContext(connection) as captured:
+            result = demo_process_io.update_existing(self.reviewer)
+        self.assertEqual(result, dict(updated=0, diagrams=0, preserved=0))
+        reads = [query['sql'] for query in captured
+                 if ''.join(query['sql'].lower().split()).startswith('select*fromprocess_bpmnwhereprocess_id')]
+        self.assertEqual(len(reads), 1)

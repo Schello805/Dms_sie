@@ -61,14 +61,13 @@ def diagram(request,target=None):
     document_ids=[int(identifier) for identifier in document_ids if len(identifier)<=19 and 0<int(identifier)<=9223372036854775807] if document_ids is not None else None
     uid=s.actor(request.user) if request.user.is_authenticated else None
     document_choices=bpmn_documents.choices(request.user,document_ids,drafts=edit)
-    linked_documents=[];references=[];owner=None
+    linked_documents=[];references=[]
     if current:
-        owners=s.query('SELECT display_name FROM users WHERE id=%s',[current['data']['owner_id']])
-        owner=owners[0]['display_name'] if owners else 'Nicht zugeordnet'
         linked_documents=s.query('''SELECT d.number,v.title,l.kind_slug,l.number_slug FROM documents d JOIN document_versions v ON v.id=current_release(d.id) JOIN document_links l ON l.document_id=d.id WHERE d.id=ANY(%s::bigint[]) AND ((NOT d.login_required) OR can_read_version(%s,v.id)) ORDER BY d.number''',[current['data'].get('documents',[]),uid])
         references=s.query('SELECT s.name,s.edition,r.reference,r.label FROM standard_references r JOIN standards s ON s.id=r.standard_id WHERE r.id=ANY(%s::bigint[]) ORDER BY s.name,r.reference',[current['data'].get('references',[])])
     config={'showTurtle':request.GET.get('turtle')=='1' and bool(current),'initialDirty':structure,'xml':xml or (bpmn.EMPTY if edit else ''),'edit':edit,'expected':model['edit_version'] if model else 0,'processes':choices,'documents':document_choices,'url':reverse('process_bpmn',args=[target]) if target else request.path,'code':current['code'] if current else 'Prozesslandkarte','parent_url':reverse('process_detail',args=[current['parent_id']]) if current and current['parent_id'] else reverse('processes'),'navigation':navigation,'stateKey':str(target or 'map'),'documents_url':reverse('process_bpmn_documents',args=[target]) if edit and target else reverse('process_map_documents') if edit else None,'upload_url':reverse('create')+'?process_upload=1' if edit else None}
-    return render(request,'dms/bpmn.html',{'turtle':process_turtle.details(request.user,target,current) if current else None,'owner':owner,'search':search,'demo_state':demo_state,'documents':linked_documents,'references':references,'crumbs':crumbs,'current':current,'manager':manager,'edit':edit,'config':config,'history':history,'has_draft':bool(model and model['draft_xml']!=model['live_xml']),'revision':model['revision'] if model else 0})
+    turtle = process_turtle.details(request.user, target, current) if current else None
+    return render(request,'dms/bpmn.html',{'turtle':turtle,'owner':turtle['owner'] if turtle else None,'search':search,'demo_state':demo_state,'documents':linked_documents,'references':references,'crumbs':crumbs,'current':current,'manager':manager,'edit':edit,'config':config,'history':history,'has_draft':bool(model and model['draft_xml']!=model['live_xml']),'revision':model['revision'] if model else 0})
 
 
 @require_safe

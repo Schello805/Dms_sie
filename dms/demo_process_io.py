@@ -1,5 +1,4 @@
 """Illustrative, matching handoff data for the optional company demo processes."""
-import json
 from xml.etree import ElementTree as ET
 from django.db import transaction
 from . import bpmn, demo_diagrams, process_map, processes, services as s
@@ -74,54 +73,114 @@ def parent_code(code):
     return None
 
 
+def _load_processes():
+    rows = s.query('SELECT id,parent_id,code,demo,active,draft,live FROM ims_processes')
+    for row in rows:
+        row['draft'] = processes.decode_payload(row['draft'])
+        row['live'] = processes.decode_payload(row['live'])
+        row['data'] = row['live'] or row['draft']
+    return {row['id']: row for row in rows}, {row['code']: row for row in rows}
+
+
+def _eligible(row, by_id, owners):
+    parent = by_id.get(row['parent_id'])
+    actual_parent = parent['code'] if parent else None
+    if (not row['demo'] or row['data'].get('owner_id') not in owners
+            or actual_parent != parent_code(row['code'])):
+        return False
+    node = row
+    while node:
+        if not node['active'] or node['live'] is None:
+            return False
+        node = by_id.get(node['parent_id'])
+    return True
+
+
+def _missing_fields(data, defaults):
+    missing = {key: value for key, value in defaults.items()
+               if not str(data.get(key) or '').strip()}
+    return dict(data, **missing) if missing else None
+
+
+def _diagram_candidates(by_code, eligible):
+    for kind in ('VENDING', 'RVM'):
+        prefix = 'DEMO-SIE-' + kind
+        for suffix, steps in [('PRODUCTION', PRODUCTION_STEPS),
+                              ('MANUFACTURING', ('PARTS', 'ASSEMBLY'))]:
+            code = prefix + '-' + suffix
+            parent = by_code.get(code)
+            if not parent or not eligible(parent) or parent['draft'] != parent['live']:
+                continue
+            children = [by_code.get(prefix + '-' + step) for step in steps]
+            if any(not child or child['parent_id'] != parent['id']
+                   or not eligible(child) for child in children):
+                continue
+            required = [by_code.get(boundary) for boundary in boundary_codes(code)[:2]]
+            if any(not node or not eligible(node) for node in required):
+                continue
+            yield parent, children, suffix
+
+
+def _upgrade_diagram(user, parent, children, suffix, lookup, model):
+    node = {'title': parent['data']['title'], 'code': parent['code']}
+    linked = [{'id': child['id'], 'title': child['data']['title']} for child in children]
+    desired = diagram(node, linked, lookup)
+    if model and model['draft_xml'] == model['live_xml'] == desired:
+        return 'current'
+
+    originals = [demo_diagrams.build(node, linked)]
+    if suffix == 'PRODUCTION':
+        originals.append(process_map.hierarchy(parent, children))
+    if model and not (model['draft_xml'] == model['live_xml']
+                      and model['live_xml'] in originals):
+        return 'preserved'
+
+    # The existing optimistic edit version also protects against concurrent edits
+    # after the bulk read; all metadata updates roll back on a diagram conflict.
+    bpmn.save(user, parent['id'], desired, model['edit_version'] if model else 0, True,
+              'Unveränderten Demo-Ablauf um freigegebene Input-/Output-Übergaben an Prozessgrenzen ergänzt.')
+    return 'updated'
+
+
 @transaction.atomic
 def update_existing(user):
-    """Fill empty released demo fields and replace only untouched generated production maps."""
-    actor=require_qmb(user)
+    """Fill empty released fields and upgrade only untouched generated demo maps."""
+    require_qmb(user)
     s.query("SELECT pg_advisory_xact_lock(hashtext('ims-company-processes'))")
     s.query("SELECT pg_advisory_xact_lock(hashtext('ims-process-tree'))")
-    rows=s.query('SELECT id,parent_id,code,demo,active,draft,live FROM ims_processes')
-    for row in rows:
-        for key in ('draft','live'):
-            if isinstance(row[key],str):row[key]=json.loads(row[key])
-        row['data']=row['live'] or row['draft']
-    by_id={row['id']:row for row in rows};by_code={row['code']:row for row in rows}
-    owners={row['id'] for row in s.query('SELECT u.id FROM users u JOIN auth_user a ON a.id=u.auth_user_id WHERE u.active AND a.is_active')}
+    by_id, by_code = _load_processes()
+    owners = {row['id'] for row in s.query("""SELECT u.id FROM users u
+        JOIN auth_user a ON a.id=u.auth_user_id WHERE u.active AND a.is_active""")}
+
     def eligible(row):
-        expected=parent_code(row['code']);actual=by_id.get(row['parent_id'])
-        if not row['demo'] or row['data'].get('owner_id') not in owners or (actual['code'] if actual else None)!=expected:return False
-        node=row
-        while node:
-            if not node['active'] or node['live'] is None:return False
-            node=by_id.get(node['parent_id'])
-        return True
-    updated=diagrams=preserved=0
-    for code,defaults in RECIPES.items():
-        row=by_code.get(code)
-        if row is None:continue
-        if not eligible(row) or row['draft']!=row['live']:
-            preserved+=1;continue
-        data=dict(row['live']);changed=False
-        for key,value in defaults.items():
-            if not str(data.get(key) or '').strip():data[key]=value;changed=True
-        if changed:
-            processes.save(user,row['id'],row['parent_id'],code,data,True,True,'Leere Demo-Inputs und -Outputs mit abgestimmten Beispielübergaben ergänzt.')
-            row['data']=row['live']=row['draft']=data;updated+=1
-    for kind in ('VENDING','RVM'):
-        prefix='DEMO-SIE-'+kind
-        for suffix,steps in [('PRODUCTION',PRODUCTION_STEPS),('MANUFACTURING',('PARTS','ASSEMBLY'))]:
-            parent=by_code.get(prefix+'-'+suffix);children=[by_code.get(prefix+'-'+step) for step in steps]
-            boundary=boundary_codes(prefix+'-'+suffix)
-            required=[by_code.get(code) for code in boundary[:2]]
-            if not parent or not eligible(parent) or parent['draft']!=parent['live'] or any(not child or child['parent_id']!=parent['id'] or not eligible(child) for child in children) or any(not node or not eligible(node) for node in required):continue
-            models=s.query('SELECT * FROM process_bpmn WHERE process_id=%s',[parent['id']]);model=models[0] if models else None
-            node=dict(title=parent['data']['title'],code=parent['code'])
-            linked=[dict(id=child['id'],title=child['data']['title']) for child in children]
-            desired=diagram(node,linked,by_code)
-            if model and model['draft_xml']==model['live_xml']==desired:continue
-            originals=[demo_diagrams.build(node,linked)]
-            if suffix=='PRODUCTION':originals.append(process_map.hierarchy(parent,children))
-            if model and not (model['draft_xml']==model['live_xml'] and model['live_xml'] in originals):preserved+=1;continue
-            bpmn.save(user,parent['id'],desired,model['edit_version'] if model else 0,True,'Unveränderten Demo-Ablauf um freigegebene Input-/Output-Übergaben an Prozessgrenzen ergänzt.')
-            diagrams+=1
-    return dict(updated=updated,diagrams=diagrams,preserved=preserved)
+        return _eligible(row, by_id, owners)
+
+    result = {'updated': 0, 'diagrams': 0, 'preserved': 0}
+    for code, defaults in RECIPES.items():
+        row = by_code.get(code)
+        if row is None:
+            continue
+        if not eligible(row) or row['draft'] != row['live']:
+            result['preserved'] += 1
+            continue
+        data = _missing_fields(row['live'], defaults)
+        if data is None:
+            continue
+        processes.save(user, row['id'], row['parent_id'], code, data, True, True,
+                       'Leere Demo-Inputs und -Outputs mit abgestimmten Beispielübergaben ergänzt.')
+        row['data'] = row['live'] = row['draft'] = data
+        result['updated'] += 1
+
+    candidates = list(_diagram_candidates(by_code, eligible))
+    identifiers = [parent['id'] for parent, _, _ in candidates]
+    models = {row['process_id']: row for row in s.query(
+        'SELECT * FROM process_bpmn WHERE process_id=ANY(%s::bigint[])', [identifiers]
+    )} if identifiers else {}
+    for parent, children, suffix in candidates:
+        outcome = _upgrade_diagram(user, parent, children, suffix, by_code,
+                                   models.get(parent['id']))
+        if outcome == 'updated':
+            result['diagrams'] += 1
+        elif outcome == 'preserved':
+            result['preserved'] += 1
+    return result

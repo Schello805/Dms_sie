@@ -9,6 +9,29 @@ MAX_DEPTH = 16
 LEVELS = {1:'Kernprozess',2:'Hauptprozess',3:'Einzelprozess',4:'Arbeitsprozess',**{level:f'Teilprozess · Ebene {level}' for level in range(5,MAX_DEPTH+1)}}
 
 
+def decode_payload(value):
+    """Normalize JSONB across database adapters without copying decoded objects."""
+    return json.loads(value) if isinstance(value, str) else value
+
+
+def visible_ids():
+    """Published, active process IDs with the same visibility policy as nodes(False).
+
+    Turtle handoffs need no titles, drafts, paths, search expressions or BPMN flags.
+    Prune unpublished/inactive branches during recursion, preserving demo filtering.
+    """
+    rows = s.query("""WITH RECURSIVE visible AS (
+        SELECT id, demo FROM ims_processes
+        WHERE parent_id IS NULL AND active AND live IS NOT NULL
+        UNION ALL
+        SELECT child.id, child.demo FROM ims_processes child
+        JOIN visible parent ON child.parent_id = parent.id
+        WHERE child.active AND child.live IS NOT NULL
+    ) SELECT id FROM visible
+      WHERE NOT demo OR (SELECT visible FROM process_demo_settings WHERE id)""")
+    return {row['id'] for row in rows}
+
+
 def nodes(manage=False, target=None, search=''):
     rows=s.query('''WITH RECURSIVE tree AS (
       SELECT p.*,true AS ancestors_visible,ARRAY[p.id] AS path FROM ims_processes p WHERE parent_id IS NULL
@@ -24,7 +47,7 @@ def nodes(manage=False, target=None, search=''):
       ORDER BY lower(coalesce(live->>'title',draft->>'title')),id''',[target,manage,target,'%'+search+'%',manage])
     for row in rows:
         for key in ('draft','live'):
-            if isinstance(row[key],str):row[key]=json.loads(row[key])
+            row[key] = decode_payload(row[key])
         row['data']=row['live'] or row['draft']
         row['label']=LEVELS[row['level']]
         row['child_label']=LEVELS.get(row['level']+1,'')

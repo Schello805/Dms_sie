@@ -48,3 +48,16 @@ Die PostgreSQL-Tests prüfen auch Filter, Sortierung, Seitengrenzen, Sichtbarkei
 Releases werden erst nach erfolgreichen Anwendungs- und Installationstests als Tag veröffentlicht.
 Migrationen werden nicht umgeschrieben. Bei Fehlern nach einer Migration wird die geprüfte
 zusammengehörige Sicherung wiederhergestellt, statt blind alten Code gegen neues Schema zu starten.
+
+## Prozessabfragen und Demo-Aktualisierung ab 0.18.1
+
+- `processes.visible_ids()`: schlanke öffentliche Sichtbarkeit für Übergaben. Dieselben
+  Regeln wie `nodes(False)`, einschließlich aktiver/veröffentlichter Vorfahren und Demo-Anzeige.
+- `processes.decode_payload()`: gemeinsame Normalisierung von JSONB-Rückgaben der Datenbankadapter.
+- `process_turtle.py`: getrennte BPMN-Kantenanalyse, sichere Nachbarsuche und öffentliche Übergabedaten.
+- `bpmn_views.py`: Verantwortlicher und Turtle verwenden dieselbe ermittelte Angabe.
+- `demo_process_io.py`: getrennte Auswahl geeigneter Demoprozesse, Ergänzung leerer Felder
+  und Prüfung unveränderter Diagramme. Diagramme werden gemeinsam gelesen; optimistische
+  Versionskontrolle und atomare Transaktion bleiben für Schreibzugriffe maßgeblich.
+- Regressionstests vergleichen beide Sichtbarkeitsabfragen und begrenzen die spezifischen
+  Verantwortlichen-/Diagrammabfragen, ohne die gesamte Seiten-Abfrageanzahl festzuschreiben.

@@ -77,3 +77,19 @@ class ProcessTests(TestCase):
         self.assertContains(self.client.get(f'/processes/{target}/'),'Prozesse')
         self.assertTrue(s.query('SELECT 1 FROM standard_reference_usage WHERE reference_id=%s',[reference]))
         with self.assertRaises(DatabaseError),transaction.atomic():s.query("UPDATE standard_references SET label='Changed' WHERE id=%s",[reference])
+
+    def test_visible_ids_match_public_tree_after_lifecycle_changes(self):
+        from . import company_processes, process_demo
+        self.enable_runtime_role()
+        root = processes.save(self.reviewer, None, None, 'VISIBLE', self.data('Root'), True, True, '')
+        child = processes.save(self.reviewer, None, root, 'VISIBLE-CHILD', self.data('Child'), True, True, '')
+        processes.save(self.reviewer, None, None, 'PRIVATE', self.data('Draft'), False, True, '')
+        company_processes.ensure(self.reviewer)
+        for show_demo in (False, True):
+            process_demo.toggle(self.reviewer, show_demo)
+            self.assertEqual(processes.visible_ids(), {node['id'] for node in processes.nodes(False)})
+        processes.save(self.reviewer, root, None, 'VISIBLE', self.data('Draft title'), False, True, '')
+        self.assertIn(child, processes.visible_ids())
+        processes.save(self.reviewer, root, None, 'VISIBLE', self.data('Root'), False, False, '')
+        self.assertNotIn(child, processes.visible_ids())
+        self.assertEqual(processes.visible_ids(), {node['id'] for node in processes.nodes(False)})

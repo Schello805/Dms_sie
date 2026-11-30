@@ -12,6 +12,18 @@ class BpmnTests(TestCase):
     def root(self,code='BPMN',publish=True):
         return processes.save(self.reviewer,None,None,code,dict(title='BPMN Prozess',description='Beschreibung',owner_id=s.actor(self.author)),publish,True,'')
 
+    def test_process_page_reads_owner_once(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        self.enable_runtime_role()
+        target = self.root()
+        with CaptureQueriesContext(connection) as captured:
+            response = self.client.get(f'/processes/{target}/bpmn/')
+        self.assertEqual(response.status_code, 200)
+        reads = [query['sql'] for query in captured
+                 if ''.join(query['sql'].lower().split()).startswith('selectdisplay_namefromuserswhereid=')]
+        self.assertEqual(len(reads), 1)
+
     def test_draft_release_read_access_and_runtime_guards(self):
         self.enable_runtime_role()
         process=self.root()

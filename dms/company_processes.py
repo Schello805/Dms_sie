@@ -1,5 +1,4 @@
 """Optional connected company model, based on the user's requested business structure."""
-import json
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from . import bpmn, demo_diagrams, process_map, processes, demo_process_io, services as s
@@ -65,8 +64,7 @@ def ensure(user):
             add(branch,code+'-DELIVERY','Automaten ausliefern und Auftrag abrechnen')
     nodes={}
     for node in s.query('SELECT id,parent_id,code,level,active,live,draft,demo FROM ims_processes'):
-        node['data']=node['live'] or node['draft']
-        if isinstance(node['data'],str):node['data']=json.loads(node['data'])
+        node['data'] = processes.decode_payload(node['live'] or node['draft'])
         nodes[node['id']]=node
     models={row['process_id'] for row in s.query('SELECT process_id FROM process_bpmn')}
     legacy=[node for node in nodes.values() if node['parent_id'] is None and node['id']!=company and node['active'] and node['live']]

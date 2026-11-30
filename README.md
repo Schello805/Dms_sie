@@ -4,6 +4,15 @@ Lokales Dokumentenmanagement für das integrierte Managementsystem im Unternehme
 Planungsumfang: etwa 800 Benutzer, 30 Abteilungen und 1.000 Dokumente.
 Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
+## Release 0.18.1: Wartbarkeit und schlankere Prozessabfragen
+
+Turtle-Übergaben ermitteln sichtbare Prozess-IDs mit einer gezielten Abfrage statt
+den vollständigen Prozessbaum samt Metadaten aufzubereiten. Die Prozessansicht liest
+den Verantwortlichen einmal. Die Demo-Aktualisierung lädt ihre bis zu vier betroffenen
+Diagramme gemeinsam und trennt Auswahl, Schutz bestehender Angaben und Aktualisierung
+in kleine Funktionen. Zusätzliche Regressionstests prüfen Sichtbarkeit und Abfrageanzahl.
+Oberfläche und fachlicher Workflow bleiben unverändert; keine neue Datenmigration.
+
 ## Release 0.18.0: Abgestimmte Demo-Übergaben
 
 Die 28 Unternehmens-Demoprozesse für Vending, RVM und Service besitzen passende
