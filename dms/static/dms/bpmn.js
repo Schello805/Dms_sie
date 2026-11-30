@@ -290,7 +290,7 @@
     byId('flow-properties-toggle').addEventListener('click',()=>{setProperties(!properties.classList.contains('is-open'));document.querySelector('.flow-edit-menu').open=false;});
     byId('flow-properties-close').addEventListener('click',()=>setProperties(false));
     byId('bpmn-canvas').addEventListener('bpmn-touch-picked',event=>{
-      const element=registry.get(event.detail.elementId),show=()=>{if(matchMedia('(max-width:900px)').matches)setProperties(true);};
+      const element=registry.get(event.detail?.elementId)||selected,show=()=>{if(matchMedia('(max-width:900px)').matches)setProperties(true);};
       clearTimeout(singleClickTimer);
       if(!linkedProcess(element)){lastTap=null;show();return;}
       const now=performance.now();
