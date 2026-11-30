@@ -14,6 +14,7 @@ ASSET_TYPES = {
     'bpmn-tools.js': 'text/javascript',
     'bpmn.js': 'text/javascript',
     'bpmn.css': 'text/css',
+    'turtle-background.webp': 'image/webp',
     'app.css': 'text/css',
     'branding.css': 'text/css',
     'workflow-ui.js': 'text/javascript',

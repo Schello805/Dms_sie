@@ -4,6 +4,13 @@ Lokales Dokumentenmanagement für das integrierte Managementsystem im Unternehme
 Planungsumfang: etwa 800 Benutzer, 30 Abteilungen und 1.000 Dokumente.
 Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
+## Release 0.19.1: Große Turtle-Ansicht mit Schildkrötenmotiv
+
+Die Prozess-Turtle nutzt 96 % der Bildschirmbreite und 94 % der verfügbaren Höhe.
+Schließen bleibt im festen Kopf erreichbar; längere Inhalte scrollen innerhalb der Ansicht.
+Eine lokal mitgelieferte Schildkrötenillustration mit 20 % Deckkraft bildet den Hintergrund.
+Text und Bedienelemente bleiben darüber lesbar und anklickbar. Keine neue Datenmigration.
+
 ## Release 0.19.0: Turtle direkt bearbeiten und Kennzahlen integrieren
 
 QMBs bearbeiten einzelne Turtle-Bereiche über den Bearbeiten-Link an jeder Kachel.

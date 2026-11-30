@@ -209,6 +209,12 @@ with sync_playwright() as p:
    expect(reader.locator('#flow-handoff-input')).to_be_visible()
    reader.goto(base+f'/processes/{parent}/?turtle=1')
    expect(reader.locator('#flow-info')).to_be_visible()
+   turtle_box=reader.locator('#flow-info').bounding_box()
+   viewport=reader.viewport_size
+   assert turtle_box['width']>=viewport['width']*.94 and turtle_box['height']>=viewport['height']*.92,'Turtle does not use the available screen'
+   assert turtle_box['x']>=0 and turtle_box['y']>=0,'Turtle extends beyond the viewport'
+   assert reader.locator('.process-turtle').evaluate("node=>getComputedStyle(node,'::before').opacity==='0.2'"),'Turtle background opacity differs from 20%'
+   assert reader.locator('.process-turtle').evaluate("node=>getComputedStyle(node,'::before').backgroundImage.includes('turtle-background.webp')"),'Turtle illustration missing'
    expect(reader.locator('.turtle-input')).to_contain_text('CI Input '+device+' Ebene 4')
    reader.locator('#flow-info-close').click()
    qmb.goto(base+f'/processes/{parent}/?turtle=1')

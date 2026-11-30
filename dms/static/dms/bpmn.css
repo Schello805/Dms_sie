@@ -42,10 +42,10 @@ body.flow-page{height:100dvh;min-height:0;overflow:hidden;display:flex;flex-dire
 .flow-page .flow-edit-menu{position:relative}.flow-edit-menu>summary{cursor:pointer;list-style:none;background:white;border:1px solid #ccdade;border-radius:6px}
 .flow-edit-menu>div{position:absolute;left:0;top:100%;z-index:85;display:grid;gap:.4rem;width:250px;max-height:min(65dvh,460px);overflow:auto;box-sizing:border-box;padding:.7rem;background:white;border:1px solid #c6dce2;border-radius:8px;box-shadow:0 5px 25px #173c4822}
 .flow-edit-menu .flow-layout-menu>div{position:static;box-shadow:none;width:100%;border:0;padding:.4rem 0}.flow-edit-menu #flow-properties-toggle{display:none}
-.flow-info-dialog{box-sizing:border-box;width:min(820px,94vw);max-height:86dvh;padding:0;border:1px solid #bdd5dc;border-radius:10px;overflow:hidden}
+.flow-info-dialog{box-sizing:border-box;width:96vw;max-width:96vw;height:94dvh;max-height:94dvh;padding:0;border:1px solid #bdd5dc;border-radius:10px;overflow:hidden}
 .flow-info-dialog[open]{display:flex;flex-direction:column}.flow-info-dialog::backdrop{background:#173c4833}
 .flow-info-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.7rem 1rem;border-bottom:1px solid #dbe6e9;flex:none}
-.flow-info-heading h2{font-size:1rem;margin:0}.flow-info-content{overflow:auto;min-height:0;padding:.5rem 1rem 1rem;overflow-wrap:anywhere}
+.flow-info-heading h2{font-size:1rem;margin:0}.flow-info-content{flex:1;overflow:auto;min-height:0;padding:clamp(.75rem,1.5vw,1.5rem);overflow-wrap:anywhere;background:#f3f8f7;overscroll-behavior:contain}
 .flow-info-content .flow-information{margin-top:0}
 .flow-page .bpmn-shell.is-fullscreen{position:fixed;inset:4px;z-index:10000;display:flex;overflow:hidden}
 .flow-page .bpmn-shell.is-fullscreen .bpmn-workspace{min-height:0;flex:1}.flow-page .bpmn-shell.is-fullscreen #bpmn-canvas{height:100%!important}
@@ -58,7 +58,6 @@ body.flow-page{height:100dvh;min-height:0;overflow:hidden;display:flex;flex-dire
  .flow-page .flow-heading h1{font-size:1.65rem}.flow-page .flow-heading p{font-size:.68rem}
  .flow-page .flow-details-heading h2{font-size:1rem}.flow-page .flow-details-heading{top:-.7rem}
  .flow-page .bpmn-shell.is-fullscreen{inset:0}.flow-page .bpmn-shell.is-fullscreen:has(.bpmn-properties){display:flex;overflow:hidden}
- .flow-page .flow-info-dialog{width:96vw;max-height:90dvh}
  .flow-page .bpmn-shell:has(.flow-step-details:not([hidden])) .bjs-powered-by{right:12px!important;top:auto!important;bottom:12px!important}
 }
 @media(max-width:600px){
@@ -137,3 +136,16 @@ body.flow-page{height:100dvh;min-height:0;overflow:hidden;display:flex;flex-dire
 @media(max-width:700px){.flow-page .is-reader:has(.has-handoffs) .flow-utility{flex-wrap:wrap}.flow-page .is-reader:has(.has-handoffs) .flow-utility input{flex:1 1 calc(100% - 90px);max-width:none}}
 
 .turtle-cell-heading{display:flex;align-items:baseline;justify-content:space-between;gap:.5rem;flex-wrap:wrap}.turtle-cell-heading h3{margin-bottom:.4rem}.turtle-edit-link{font-size:.75rem;white-space:nowrap}.turtle-kpis{display:grid;gap:.5rem}.turtle-kpi{padding:.6rem;border:1px solid #ccdfe4;border-radius:6px;background:white;min-width:0;overflow-wrap:anywhere}.turtle-kpi p{max-height:none}.turtle-kpi-value{font-weight:700}.turtle-kpi-value small{font-weight:400}.turtle-kpi-status{font-weight:600;border-left:3px solid #7b6a35;padding-left:.4rem}.turtle-kpi-status.met{border-color:#237048;color:#185536}.turtle-kpi-status.missed{border-color:#ab3434;color:#8a2424}.turtle-kpi-status.missing{color:#665523}.turtle-kpi details{font-size:.8rem}.turtle-kpi-action,.turtle-kpi-note{font-size:.8rem}.turtle-kpi-actions{margin-top:.6rem}.turtle-kpi-actions .button{padding:.35rem .55rem}
+
+/* Decorative, bundled artwork; never participates in pointer or focus handling. */
+.flow-info-dialog .process-turtle{position:relative;isolation:isolate;min-height:min(65dvh,800px);gap:clamp(.6rem,1.2vw,1.2rem);align-content:stretch}
+.flow-info-dialog .process-turtle::before{content:"";position:absolute;inset:-.25rem;z-index:1;pointer-events:none;background:url('turtle-background.webp') center/contain no-repeat;opacity:.20}
+.flow-info-dialog .turtle-cell{background:rgb(255 255 255 / .86);padding:clamp(.75rem,1.2vw,1.25rem)}
+.flow-info-dialog .turtle-center{background:rgb(224 240 242 / .72)}
+.flow-info-dialog .turtle-cell h3{font-size:1rem}.flow-info-dialog .turtle-center h2{font-size:clamp(1.15rem,1.7vw,1.8rem)}
+.flow-info-dialog .turtle-cell p{font-size:.95rem;line-height:1.5;max-height:none}
+.flow-info-dialog .turtle-handoffs{background:rgb(255 255 255 / .9);border-radius:8px;padding:.8rem 1rem;margin-bottom:1rem}
+@media(max-width:650px){.flow-info-dialog .process-turtle{min-height:0}.flow-info-dialog .process-turtle::before{background-position:center top;background-size:100% auto;opacity:.20}}
+@media(prefers-reduced-transparency:reduce){.flow-info-dialog .process-turtle::before{display:none}.flow-info-dialog .turtle-cell,.flow-info-dialog .turtle-center{background:#f8fbfc;backdrop-filter:none}}
+
+.flow-info-dialog .turtle-cell>*{position:relative;z-index:2}
