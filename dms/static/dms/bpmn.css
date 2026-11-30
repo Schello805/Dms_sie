@@ -165,3 +165,6 @@ body.flow-page{height:100dvh;min-height:0;overflow:hidden;display:flex;flex-dire
 @media(max-width:650px){.flow-info-dialog .turtle-center{border-radius:1.5rem}.flow-info-dialog .process-turtle::before{background-position:center 1rem}}
 
 .process-turtle>#turtle-anatomy{position:absolute}
+
+/* Compact indicators stay inside their own process box. */
+.flow-link-indicators{display:flex;gap:3px;transform:translateX(-100%);white-space:nowrap}.flow-link-indicators .flow-link-badge{line-height:1.2;padding:0 3px;font-size:11px;min-height:0;margin:0}.flow-link-indicators button.flow-link-badge{pointer-events:auto;cursor:pointer}.flow-link-indicators button:focus-visible{outline:2px solid #009ca5;outline-offset:2px}.flow-save-state{font-size:.78rem;padding:.3rem .5rem;border-radius:5px;background:#e5f2ec;color:#215a40}.flow-save-state[data-dirty=true]{background:#fff0cf;color:#704b0c}

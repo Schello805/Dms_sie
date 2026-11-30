@@ -14,7 +14,13 @@
   let viewMode='fit',applyingView=false;
   const buttons = ['bpmn-save','bpmn-publish','bpmn-export','bpmn-svg','bpmn-fit','bpmn-zoom-in','bpmn-zoom-out','bpmn-actual','bpmn-check','bpmn-align','bpmn-size','bpmn-space','bpmn-vertical','bpmn-select-all'];
   const refresh = () => {buttons.forEach(id => {if (byId(id)) byId(id).disabled = !ready || busy;});byId('bpmn-canvas').dispatchEvent(new CustomEvent('bpmn-state',{detail:{ready,busy}}));};
-  const markDirty = () => {dirty = true; generation++; status('Ungespeicherte Änderungen.');};
+  let published = !config.hasDraft;
+  const saveState = () => {
+    const label=byId('flow-save-state');if(!label)return;
+    label.dataset.dirty=String(dirty);
+    label.textContent=dirty?'Ungespeicherte Änderungen':published?'Veröffentlicht':'Arbeitsstand gespeichert · nicht veröffentlicht';
+  };
+  const markDirty = () => {dirty = true; generation++; saveState(); status('Ungespeicherte Änderungen.');};
   const download = (data, extension, type) => {
     const url = URL.createObjectURL(new Blob([data], {type}));
     const link = document.createElement('a');
@@ -297,9 +303,17 @@
         graphic.setAttribute('tabindex','0');graphic.setAttribute('role','button');graphic.setAttribute('aria-label',(element.id.startsWith('HB_')&&linkedProcess(element)?.name) || element.businessObject.name || links[0]?.title || 'Prozessschritt');
         graphic.onkeydown = event => {if (event.key === 'Enter' || event.key === ' ') {event.preventDefault();openElement(element);byId('flow-step-title').focus();}};
       }
-      if (links.length && !element.id.startsWith('HB_')) {
-        const badge = document.createElement('span');badge.className = 'flow-link-badge';badge.textContent = BpmnTools.documentIds(element).length ? '▤'+(BpmnTools.documentIds(element).length>1?' '+BpmnTools.documentIds(element).length:'') : '↳';badge.setAttribute('aria-hidden','true');
-        editor.get('overlays').add(element,'ims-link',{position:{bottom:16,right:20},html:badge});
+      if (links.length && !element.waypoints && !element.di?.isExpanded) {
+        const indicators=document.createElement('span');indicators.className='flow-link-indicators';
+        const process=linkedProcess(element),count=BpmnTools.documentIds(element).length;
+        if(process){const badge=document.createElement('span');badge.className='flow-link-badge';badge.textContent='↳';badge.title='Unterprozess: '+process.title+' · per Doppelklick öffnen';badge.setAttribute('aria-label',badge.title);indicators.append(badge);}
+        if(count){
+          const badge=document.createElement(config.edit?'span':'button');badge.className='flow-link-badge';badge.textContent='▤ '+count;
+          badge.title=count+' verknüpfte Dokumente';badge.setAttribute('aria-label',badge.title);
+          if(!config.edit){badge.type='button';badge.addEventListener('pointerdown',event=>event.stopPropagation());badge.addEventListener('dblclick',event=>event.stopPropagation());badge.addEventListener('click',event=>{event.stopPropagation();openElement(element,true);byId('flow-step-title').focus();});}
+          indicators.append(badge);
+        }
+        editor.get('overlays').add(element,'ims-link',{position:{bottom:14,right:8},html:indicators});
       }
     }
   };
@@ -399,6 +413,7 @@
       if (!response.ok) throw new Error(result.error || 'Speichern fehlgeschlagen.');
       config.expected = result.version;
       if (generation === token) dirty = false;
+      published=publish;saveState();
       status(result.message + (dirty ? ' Weitere lokale Änderungen sind noch nicht gespeichert.' : ''));
     }));
     byId('bpmn-import').addEventListener('change', event => run(async () => {
@@ -451,7 +466,7 @@
   run(async () => {
     if (!config.xml) {status('Noch keine Prozesse oder veröffentlichten Diagramme vorhanden.'); return;}
     const result = await editor.importXML(config.xml);
-    ready = true; naturalView(); annotate(); dirty = !!config.initialDirty;restore();restoring=false;
+    ready = true; naturalView(); annotate(); dirty = !!config.initialDirty;saveState();restore();restoring=false;
     status(result.warnings.length ? 'Diagramm geladen mit Hinweisen: ' + result.warnings.map(w => w.message).join('; ') : config.edit ? 'Editor bereit. Änderungen werden nicht automatisch gespeichert.' : 'Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht');
     if(config.initialDirty){status('Unternehmensstruktur geladen. Noch nicht gespeichert oder veröffentlicht.');const url=new URL(location.href);url.searchParams.delete('structure');history.replaceState(null,'',url.pathname+url.search+url.hash);}
     byId('bpmn-canvas').dispatchEvent(new CustomEvent('bpmn-ready'));
