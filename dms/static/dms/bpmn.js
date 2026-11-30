@@ -92,28 +92,19 @@
   canvasElement.addEventListener('pointerdown',event=>{pointerOrigin={x:event.clientX,y:event.clientY};pointerMoved=false;},true);
   canvasElement.addEventListener('pointermove',event=>{if(pointerOrigin&&Math.hypot(event.clientX-pointerOrigin.x,event.clientY-pointerOrigin.y)>8){pointerMoved=true;lastTap=null;clearTimeout(singleClickTimer);}},true);
   const linkedProcess=element=>element?.businessObject?config.processes.find(item=>String(item.id)===linkIds(element).PROCESS):null;
-  const openLinkedProcess=(element,explicitDoubleClick=false)=>{
+  const openLinkedProcess=element=>{
     const process=linkedProcess(element);
-    if(!ready||busy||!process||(pointerMoved&&!explicitDoubleClick))return false;
+    if(!ready||busy||!process||pointerMoved)return false;
     clearTimeout(singleClickTimer);
     if(!config.edit){readerSelected=element.id;highlight(element);persist();}
     window.location.assign(process.url+(config.edit?'?edit=1':''));
     return true;
   };
-  // Expanded groups have native double-click/edit behaviour. Handle an actual
-  // browser double-click before it reaches those handlers; a completed click pair
-  // is explicit navigation, independent of a preceding pan gesture.
-  canvasElement.addEventListener('dblclick',event=>{
-    const graphic=event.target.closest?.('.djs-element'),raw=graphic&&registry.get(graphic.dataset.elementId);
-    if(openLinkedProcess(raw?.labelTarget||raw,true)){
-      event.preventDefault();event.stopImmediatePropagation();
-    }
-  },true);
   // Run before the modeler's inline-label editing handler on linked boxes.
   editor.on('element.dblclick',2500,event=>{
     clearTimeout(singleClickTimer);
     const element=event.element?.labelTarget||event.element;
-    if(openLinkedProcess(element,event.originalEvent?.type==='dblclick')){event.originalEvent?.preventDefault();return false;}
+    if(openLinkedProcess(element)){event.originalEvent?.preventDefault();return false;}
   });
 
   let readerSelected = null, restoring = true, detailsRequest = null;

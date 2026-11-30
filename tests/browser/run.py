@@ -106,6 +106,8 @@ def verify_box_drag(page,touch=False,engine='chromium'):
  expect(page.locator('#bpmn-status')).not_to_have_text('Ungespeicherte Änderungen.')
  page.locator('#flow-select').click()
  expect(page.locator('#flow-select')).to_have_attribute('aria-pressed','true')
+ # diagram-js suppresses canvas clicks for 400 ms after dragging.
+ page.wait_for_timeout(450)
 
 
 def open_tools(page):
