@@ -461,7 +461,7 @@ with sync_playwright() as p:
    qmb.screenshot(path=str(artifacts/(device+'-process-measurements.png')),full_page=True)
    qmb.goto(base+f'/processes/{parent}/controls/')
    qmb.get_by_text(re.compile('CI Kennzahl '+device)).click()
-   expect(qmb.get_by_text(re.compile('Ziel erreicht'))).to_be_visible()
+   expect(qmb.locator('details.upload-options').filter(has=qmb.locator('summary',has_text='CI Kennzahl '+device)).get_by_text(re.compile('Ziel erreicht'))).to_be_visible()
    qmb.screenshot(path=str(artifacts/(device+'-process-controls.png')),full_page=True)
    qmb.goto(base+'/processes/')
    qmb.locator('.flow-manage > summary').click()
