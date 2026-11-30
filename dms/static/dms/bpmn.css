@@ -139,13 +139,13 @@ body.flow-page{height:100dvh;min-height:0;overflow:hidden;display:flex;flex-dire
 
 /* Decorative, bundled artwork; never participates in pointer or focus handling. */
 .flow-info-dialog .process-turtle{position:relative;isolation:isolate;min-height:0;gap:clamp(.6rem,1.2vw,1.2rem);align-content:stretch}
-.flow-info-dialog .process-turtle::before{content:"";position:absolute;inset:-.25rem;z-index:1;pointer-events:none;background:url('turtle-sketch-left.webp') center/100% 100% no-repeat;filter:grayscale(1);opacity:.20}
+.flow-info-dialog .process-turtle::before{content:"";position:absolute;inset:-.25rem;z-index:1;pointer-events:none;background:url('turtle-sketch-left.webp') center/contain no-repeat;filter:grayscale(1);opacity:.20}
 .flow-info-dialog .turtle-cell{background:rgb(255 255 255 / .86);padding:clamp(.75rem,1.2vw,1.25rem)}
 .flow-info-dialog .turtle-center{align-self:center;box-sizing:border-box;min-height:11rem;padding:1.8rem 1rem;background:rgb(255 255 255 / .68);border:1px solid #aebfc3;border-radius:45%}
 .flow-info-dialog .turtle-cell h3{font-size:1rem}.flow-info-dialog .turtle-center h2{font-size:clamp(1.15rem,1.7vw,1.8rem)}
 .flow-info-dialog .turtle-cell p{font-size:.95rem;line-height:1.5;max-height:none}
 .flow-info-dialog .turtle-handoffs{background:rgb(255 255 255 / .9);border-radius:8px;padding:.8rem 1rem;margin-bottom:1rem}
-@media(max-width:650px){.flow-info-dialog .process-turtle{min-height:0}.flow-info-dialog .process-turtle::before{background-position:center top;background-size:100% auto;opacity:.20}}
+@media(max-width:650px){.flow-info-dialog .process-turtle{min-height:0}.flow-info-dialog .process-turtle::before{background-position:center top;opacity:.20}}
 @media(prefers-reduced-transparency:reduce){.flow-info-dialog .process-turtle::before{display:none}.flow-info-dialog .turtle-cell,.flow-info-dialog .turtle-center{background:#f8fbfc;backdrop-filter:none}}
 
 .flow-info-dialog .turtle-cell>*{position:relative;z-index:2}
