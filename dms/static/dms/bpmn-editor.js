@@ -6,7 +6,7 @@
     const shell = byId('bpmn-shell'), dialog = byId('flow-link-picker');
     const stack = editor.get('commandStack'), registry = editor.get('elementRegistry');
     let ready = false, busy = false, picker = null, visible = 40;
-    let inputMode='select',touchShape=null;
+    let inputMode='select',touchShape=null,mouseShape=null;
     const dragging=editor.get('dragging'),hand=editor.get('handTool');
     const setMode=mode=>{
       dragging.cancel();editor.get('toolManager').setActive(null);inputMode=mode;
@@ -37,9 +37,27 @@
         event.preventDefault();event.stopImmediatePropagation();
       }else{touchShape=null;delete shell.dataset.shapeDragging;}
     },{capture:true,passive:false});
+    // A short mouse drag can stay over the original graphic without entering
+    // another target. Seed its expanded container as for touch; keep multi-select
+    // and modifier gestures with the modeler's normal mouse handling.
+    byId('bpmn-canvas').addEventListener('mousedown',event=>{
+      if(!ready||busy||inputMode!=='select'||event.button!==0||event.shiftKey||event.ctrlKey||event.metaKey||dragging.context())return;
+      if(editor.get('selection').get().length>1)return;
+      const graphic=event.target.closest?.('.djs-element'),raw=graphic&&registry.get(graphic.dataset.elementId);
+      const shape=raw?.labelTarget||raw;
+      if(!shape||shape.waypoints||shape.parent?.type!=='bpmn:SubProcess')return;
+      mouseShape=shape;shell.dataset.shapeDragging='true';
+      editor.get('selection').select(shape);
+      editor.get('move').start(event,shape);
+      if(dragging.context()?.prefix==='shape.move'){
+        dragging.hover({element:shape.parent,gfx:registry.getGraphics(shape.parent)});
+        event.preventDefault();event.stopImmediatePropagation();
+      }else{mouseShape=null;delete shell.dataset.shapeDragging;}
+    },{capture:true});
     editor.on('shape.move.cleanup',event=>{
-      if(!touchShape)return;
-      const open=!event.context.delta,elementId=touchShape.id;touchShape=null;delete shell.dataset.shapeDragging;
+      if(!touchShape&&!mouseShape)return;
+      const open=!!touchShape&&!event.context.delta,elementId=(touchShape||mouseShape).id;
+      touchShape=mouseShape=null;delete shell.dataset.shapeDragging;
       if(open)byId('bpmn-canvas').dispatchEvent(new CustomEvent('bpmn-touch-picked',{detail:{elementId}}));
     });
     const items = kind => kind === 'PROCESS' ? config.processes : config.documents || [];
