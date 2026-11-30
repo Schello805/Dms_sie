@@ -4,6 +4,17 @@ Lokales Dokumentenmanagement für das integrierte Managementsystem im Unternehme
 Planungsumfang: etwa 800 Benutzer, 30 Abteilungen und 1.000 Dokumente.
 Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
+## Release 0.17.0: Input und Output neben dem Diagramm, direkter Drilldown
+
+In der Leseansicht stehen Input und vorgelagerte Prozesse links, Output und nachgelagerte
+Prozesse rechts neben der Zeichenfläche. Die Prozessnamen führen direkt zur jeweiligen
+Prozessansicht. „Input / Output“ blendet die Bereiche bei Bedarf aus; kleine Bildschirme
+zeigen sie kompakt einklappbar. Die vollständige Turtle bleibt zusätzlich verfügbar.
+Doppelklick auf ein verknüpftes Kästchen öffnet den Unterprozess direkt. Im Editor wird
+die Bearbeitung des Unterprozesses geöffnet; Bezeichnungen lassen sich rechts ändern.
+Ein einfacher Klick zeigt weiterhin die Schrittdetails. In der Lesefassung funktioniert
+auch ein Doppeltipp, ohne einen Diagramm-Verschiebevorgang als Navigation zu behandeln.
+
 ## Release 0.16.0: Prozess-Turtle und sichtbare Übergaben
 
 „Prozess-Turtle“ zeigt Input, Output, Verantwortliche, Ressourcen, Methoden und

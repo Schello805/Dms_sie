@@ -87,6 +87,26 @@
     return [config.processes.find(item => String(item.id) === ids.PROCESS), ...(config.documents || []).filter(item => BpmnTools.documentIds(element).includes(String(item.id)))].filter(Boolean);
   };
   const registry = editor.get('elementRegistry');
+  let pointerOrigin=null,pointerMoved=false,singleClickTimer=null,lastTap=null;
+  const canvasElement=byId('bpmn-canvas');
+  canvasElement.addEventListener('pointerdown',event=>{pointerOrigin={x:event.clientX,y:event.clientY};pointerMoved=false;},true);
+  canvasElement.addEventListener('pointermove',event=>{if(pointerOrigin&&Math.hypot(event.clientX-pointerOrigin.x,event.clientY-pointerOrigin.y)>8){pointerMoved=true;lastTap=null;clearTimeout(singleClickTimer);}},true);
+  const linkedProcess=element=>element?.businessObject?config.processes.find(item=>String(item.id)===linkIds(element).PROCESS):null;
+  const openLinkedProcess=element=>{
+    const process=linkedProcess(element);
+    if(!ready||busy||!process||pointerMoved)return false;
+    clearTimeout(singleClickTimer);
+    if(!config.edit){readerSelected=element.id;highlight(element);persist();}
+    window.location.assign(process.url+(config.edit?'?edit=1':''));
+    return true;
+  };
+  // Run before the modeler's inline-label editing handler on linked boxes.
+  editor.on('element.dblclick',2500,event=>{
+    clearTimeout(singleClickTimer);
+    const element=event.element?.labelTarget||event.element;
+    if(openLinkedProcess(element)){event.originalEvent?.preventDefault();return false;}
+  });
+
   let readerSelected = null, restoring = true, detailsRequest = null;
   let fingerprint=0;for(const char of config.xml)fingerprint=((fingerprint*31)^char.charCodeAt(0))|0;
   const statePrefix = 'ims-flow:v2:' + document.body.dataset.account + ':';
@@ -144,11 +164,21 @@
     if(node.bottom>bottom-12||node.top<area.top+12)dy=(node.top+node.bottom-area.top-bottom)/2/box.scale;
     if(dx||dy)view({x:box.x+dx,y:box.y+dy,width:box.width,height:box.height});
   };
+  if(byId('flow-handoffs-toggle')){
+    const panels=[byId('flow-handoff-input'),byId('flow-handoff-output')];
+    byId('flow-handoffs-toggle').addEventListener('click',()=>{
+      const hidden=byId('bpmn-shell').querySelector('.bpmn-workspace').classList.toggle('handoffs-hidden');
+      panels.forEach(panel=>panel.hidden=hidden);byId('flow-handoffs-toggle').setAttribute('aria-expanded',String(!hidden));
+      requestAnimationFrame(resizeWorkspace);
+    });
+    const compact=matchMedia('(max-width:700px)'),adapt=()=>panels.forEach(panel=>panel.querySelector('details').open=!compact.matches);
+    adapt();compact.addEventListener('change',adapt);
+  }
   if(byId('flow-info-open'))byId('flow-info-open').addEventListener('click',()=>byId('flow-info').showModal());
   if(byId('flow-info-close'))byId('flow-info-close').addEventListener('click',()=>byId('flow-info').close());
   if(config.showTurtle&&byId('flow-info'))byId('flow-info').showModal();
   if(byId('flow-checks-close'))byId('flow-checks-close').addEventListener('click',()=>{byId('flow-checks').hidden=true;});
-  const closeDetails = () => {if (detailsRequest) detailsRequest.abort();byId('flow-details').hidden=true;readerSelected=null;highlight(null);persist();};
+  const closeDetails = () => {clearTimeout(singleClickTimer);if (detailsRequest) detailsRequest.abort();byId('flow-details').hidden=true;readerSelected=null;highlight(null);persist();};
   if (byId('flow-details-close')) byId('flow-details-close').addEventListener('click',closeDetails);
   if (!config.edit) for (const summary of document.querySelectorAll('.flow-manage > summary,.bpmn-export-menu > summary')) summary.addEventListener('click',()=>{if(!summary.parentElement.open)closeDetails();});
   const preview = item => {
@@ -162,6 +192,7 @@
   byId('flow-preview-open').addEventListener('click',()=>{persist();closePreview();});
   byId('flow-preview').addEventListener('cancel',() => byId('flow-preview-frame').removeAttribute('src'));
   const openElement = (element,move=false) => {
+    clearTimeout(singleClickTimer);
     if (!element || !element.businessObject || element===canvas.getRootElement()) {closeDetails();return;}
     if (detailsRequest) detailsRequest.abort();
     readerSelected=element.id;highlight(element);
@@ -308,7 +339,8 @@
     editor.on('selection.changed', event => {
       selected = event.newSelection.length === 1 ? (event.newSelection[0].labelTarget || event.newSelection[0]) : null;
       const usable = !!(selected && selected.businessObject && selected.type.startsWith('bpmn:'));
-      if(usable&&!byId('bpmn-shell').dataset.shapeDragging&&window.matchMedia('(max-width:900px)').matches)setProperties(true);
+      clearTimeout(singleClickTimer);
+      if(usable&&!byId('bpmn-shell').dataset.shapeDragging&&window.matchMedia('(max-width:900px)').matches)singleClickTimer=setTimeout(()=>setProperties(true),350);
       byId('bpmn-name').disabled = !usable;byId('bpmn-description').disabled=!usable;byId('bpmn-description').value=usable?BpmnTools.description(selected):'';
       byId('bpmn-selection').textContent = usable ? selected.businessObject.name || 'BPMN-Element' : 'Element im Diagramm auswählen.';
       byId('bpmn-name').value = usable ? selected.businessObject.name || '' : '';
@@ -367,13 +399,27 @@
     }));
     window.addEventListener('beforeunload', event => {if (dirty) {event.preventDefault(); event.returnValue = '';}});
   } else {
-    let origin = null, moved = false;
-    byId('bpmn-canvas').addEventListener('pointerdown',event => {origin = {x:event.clientX,y:event.clientY};moved = false;},true);
-    byId('bpmn-canvas').addEventListener('pointermove',event => {if (origin && Math.hypot(event.clientX-origin.x,event.clientY-origin.y)>8) moved = true;},true);
-    editor.on('element.click',event => {if (!moved) openElement(event.element.labelTarget || event.element);});
+    editor.on('element.click',event=>{
+      clearTimeout(singleClickTimer);
+      if(pointerMoved)return;
+      const element=event.element.labelTarget||event.element;
+      // Opening the details may pan a right-hand box. Wait for a possible second
+      // click before changing its screen position, so a double click stays on it.
+      if(linkedProcess(element))singleClickTimer=setTimeout(()=>openElement(element),350);
+      else openElement(element);
+    });
+    canvasElement.addEventListener('touchend',event=>{
+      if(pointerMoved||event.touches.length)return;
+      const graphic=event.target.closest?.('.djs-element'),raw=graphic&&registry.get(graphic.dataset.elementId),element=raw?.labelTarget||raw;
+      if(!linkedProcess(element)){lastTap=null;return;}
+      const now=performance.now();
+      if(lastTap?.id===element.id&&now-lastTap.time<350){
+        lastTap=null;if(openLinkedProcess(element)){event.preventDefault();event.stopPropagation();}
+      }else lastTap={id:element.id,time:now};
+    },{passive:false});
   }
   const workspaceObserver=new ResizeObserver(()=>requestAnimationFrame(resizeWorkspace));
-  for(const element of [document.querySelector('.bpmn-workspace'),document.querySelector('.bpmn-toolbar'),document.querySelector('.flow-utility'),byId('flow-details')].filter(Boolean))workspaceObserver.observe(element);
+  for(const element of [byId('bpmn-canvas'),document.querySelector('.bpmn-workspace'),document.querySelector('.bpmn-toolbar'),document.querySelector('.flow-utility'),byId('flow-details')].filter(Boolean))workspaceObserver.observe(element);
   resizeWorkspace();
   run(async () => {
     if (!config.xml) {status('Noch keine Prozesse oder veröffentlichten Diagramme vorhanden.'); return;}

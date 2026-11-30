@@ -1,0 +1,9 @@
+<aside id="flow-handoff-{{ side }}" class="flow-handoff flow-handoff-{{ side }}" aria-label="{% if side == 'input' %}Input und vorgelagerte Prozesse{% else %}Output und nachgelagerte Prozesse{% endif %}">
+  <details open><summary>{% if side == 'input' %}Input <span aria-hidden="true">→</span>{% else %}<span aria-hidden="true">→</span> Output{% endif %}</summary>
+    <div class="flow-handoff-body">
+      <p class="flow-handoff-value">{% if side == 'input' %}{{ turtle.inputs|default:'Noch kein Input hinterlegt.'|linebreaksbr }}{% else %}{{ turtle.outputs|default:'Noch kein Output hinterlegt.'|linebreaksbr }}{% endif %}</p>
+      {% if side == 'input' %}<h3>Vorgelagerte Prozesse</h3>{% for item in turtle.previous %}<article><a href="{{ item.url }}">← {{ item.title }}</a><small>{{ item.code }}</small><p><strong>Output:</strong> {{ item.outputs|default:'Nicht hinterlegt.'|linebreaksbr }}</p></article>{% empty %}<p class="muted">Keine Übergabe aus einem vorgelagerten Prozess verknüpft.</p>{% endfor %}
+      {% else %}<h3>Nachgelagerte Prozesse</h3>{% for item in turtle.following %}<article><a href="{{ item.url }}">{{ item.title }} →</a><small>{{ item.code }}</small><p><strong>Input:</strong> {{ item.inputs|default:'Nicht hinterlegt.'|linebreaksbr }}</p></article>{% empty %}<p class="muted">Keine Übergabe an einen nachgelagerten Prozess verknüpft.</p>{% endfor %}{% endif %}
+    </div>
+  </details>
+</aside>
