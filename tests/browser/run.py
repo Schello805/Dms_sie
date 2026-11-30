@@ -193,6 +193,10 @@ with sync_playwright() as p:
    expect(reader.locator('.process-breadcrumb [aria-current=page]')).to_have_text(titles[-1])
    assert reader.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),'Process drilldown overflows viewport'
    reader.screenshot(path=str(artifacts/(device+'-process-drilldown.png')),full_page=True)
+   reader.goto(base+f'/processes/{parent}/?turtle=1')
+   expect(reader.locator('#flow-info')).to_be_visible()
+   expect(reader.locator('.turtle-input')).to_contain_text('CI Input '+device+' Ebene 4')
+   reader.locator('#flow-info-close').click()
    qmb.goto(base+f'/processes/{parent}/bpmn/?edit=1')
    expect(qmb.locator('#bpmn-status')).to_have_text('Editor bereit. Änderungen werden nicht automatisch gespeichert.')
    qmb.locator('[data-element-id="StartEvent_IMS"] .djs-hit-all').click()

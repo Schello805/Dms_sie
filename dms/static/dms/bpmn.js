@@ -146,6 +146,7 @@
   };
   if(byId('flow-info-open'))byId('flow-info-open').addEventListener('click',()=>byId('flow-info').showModal());
   if(byId('flow-info-close'))byId('flow-info-close').addEventListener('click',()=>byId('flow-info').close());
+  if(config.showTurtle&&byId('flow-info'))byId('flow-info').showModal();
   if(byId('flow-checks-close'))byId('flow-checks-close').addEventListener('click',()=>{byId('flow-checks').hidden=true;});
   const closeDetails = () => {if (detailsRequest) detailsRequest.abort();byId('flow-details').hidden=true;readerSelected=null;highlight(null);persist();};
   if (byId('flow-details-close')) byId('flow-details-close').addEventListener('click',closeDetails);
@@ -380,7 +381,6 @@
     ready = true; naturalView(); annotate(); dirty = !!config.initialDirty;restore();restoring=false;
     status(result.warnings.length ? 'Diagramm geladen mit Hinweisen: ' + result.warnings.map(w => w.message).join('; ') : config.edit ? 'Editor bereit. Änderungen werden nicht automatisch gespeichert.' : 'Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht');
     if(config.initialDirty){status('Unternehmensstruktur geladen. Noch nicht gespeichert oder veröffentlicht.');const url=new URL(location.href);url.searchParams.delete('structure');history.replaceState(null,'',url.pathname+url.search+url.hash);}
-    if(config.showTurtle&&byId('flow-info'))byId('flow-info').showModal();
     byId('bpmn-canvas').dispatchEvent(new CustomEvent('bpmn-ready'));
   });
 })();
