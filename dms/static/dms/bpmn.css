@@ -159,7 +159,8 @@ body.flow-page{height:100dvh;min-height:0;overflow:hidden;display:flex;flex-dire
 /* Turtle anatomy: four equal leg panels; head/input left, tail/output right. */
 .flow-info-dialog .turtle-people,.flow-info-dialog .turtle-resources,.flow-info-dialog .turtle-methods,.flow-info-dialog .turtle-criteria{height:var(--turtle-leg-height);min-height:0;box-sizing:border-box;overflow:auto;overscroll-behavior:contain}
 .flow-info-dialog .turtle-input,.flow-info-dialog .turtle-output{max-height:18rem;min-height:0;overflow:auto;overscroll-behavior:contain}
-.flow-info-dialog .turtle-cell>.turtle-cell-heading{position:sticky;top:0;z-index:3;padding:.15rem 0;background:rgb(255 255 255 / .94)}
+/* Scroll headings with their content so transparent labels never cover body text. */
+.flow-info-dialog .turtle-cell>.turtle-cell-heading{position:relative;padding:.15rem 0;background:transparent}
 .flow-info-dialog .turtle-kpi{background:transparent}
 @media(max-width:650px){.flow-info-dialog .turtle-center{border-radius:1.5rem}.flow-info-dialog .process-turtle::before{background-position:center 1rem}}
 
