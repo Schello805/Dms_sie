@@ -454,7 +454,7 @@ with sync_playwright() as p:
    qmb.get_by_role('button',name='Speichern',exact=True).click()
    qmb.get_by_text(re.compile('CI Kennzahl '+device+' · Noch kein Messwert')).click()
    qmb.get_by_role('link',name='Messwerte',exact=True).click()
-   qmb.get_by_text('Messwert erfassen',exact=True).click()
+   if not qmb.locator('[name=value]').is_visible():qmb.get_by_text('Messwert erfassen',exact=True).click()
    qmb.locator('[name=value]').fill('1.5')
    qmb.get_by_role('button',name='Messwert speichern',exact=True).click()
    expect(qmb.get_by_text('1,5 %',exact=False)).to_be_visible()
