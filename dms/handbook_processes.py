@@ -162,18 +162,21 @@ def overview(nodes, include_other=True, unlinked=None):
             if a in bounds and b in bounds:
                 box = bounds[a]; target = bounds[b]
                 link(key, a, b, [(550, box[1]+box[3]), (550, target[1])], both=True)
+    if 'SALES' in bounds:
+        sales = bounds['SALES']; cy = sales[1]+sales[3]/2-8
+        link('DirectSales', 'CustomerInput', 'SALES', [(80, cy), (320, cy)])
     if 'CUSTOMER-SERVICE' in bounds:
         source = bounds['CUSTOMER-SERVICE']; sy = source[1]+source[3]/2
         link('Request', 'CustomerInput', 'CUSTOMER-SERVICE', [(80, sy), (125, sy)], 'Anfrage')
-        for suffix in ('SALES', 'DEVELOPMENT', 'OPERATIONS'):
+        for suffix in ('SALES', 'DEVELOPMENT', 'OPERATIONS', 'SERVICE'):
             if suffix in bounds:
-                box = bounds[suffix]; cy = box[1]+box[3]/2
-                link('Request_'+suffix, 'CUSTOMER-SERVICE', suffix, [(270, sy), (298, sy), (298, cy), (320, cy)])
+                box = bounds[suffix]; cy = box[1]+box[3]/2 + (8 if suffix == 'SALES' else -12 if suffix == 'SERVICE' else 0)
+                link('Request_'+suffix, 'CUSTOMER-SERVICE', suffix, [(270, sy), (292, sy), (292, cy), (320, cy)])
     if 'SERVICE-CENTER' in bounds and 'SERVICE' in bounds:
         source = bounds['SERVICE-CENTER']; sy = source[1]+source[3]/2
-        target = bounds['SERVICE']; ty = target[1]+target[3]/2
+        target = bounds['SERVICE']; ty = target[1]+target[3]/2+12
         link('Call', 'CustomerInput', 'SERVICE-CENTER', [(80, sy), (125, sy)], 'Call')
-        link('ServiceCall', 'SERVICE-CENTER', 'SERVICE', [(270, sy), (300, sy), (300, ty), (320, ty)])
+        link('ServiceCall', 'SERVICE-CENTER', 'SERVICE', [(270, sy), (305, sy), (305, ty), (320, ty)])
     for suffix, label in [('OPERATIONS', 'Lieferung'), ('SERVICE', 'Dienstleistung')]:
         if suffix in bounds:
             box = bounds[suffix]; cy = box[1]+box[3]/2

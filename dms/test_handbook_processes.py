@@ -44,6 +44,8 @@ class HandbookProcessTests(TestCase):
             self.assertEqual(by_code[handbook.PREFIX+suffix]['data']['title'], title)
         self.assertIn('Liefer-\nung', xml)
         self.assertIn('Dienst-\nleistung', xml)
+        self.assertIn('HB_Link_DirectSales', xml)
+        self.assertIn('HB_Link_Request_SERVICE', xml)
         for key in ('SALES', 'DEVELOPMENT', 'OPERATIONS', 'SERVICE'):
             identifier = by_code[handbook.PREFIX+key]['id']
             self.assertEqual(self.client.get(f'/processes/{identifier}/').status_code, 200)
