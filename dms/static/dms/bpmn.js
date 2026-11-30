@@ -286,7 +286,7 @@
         graphic.setAttribute('tabindex','0');graphic.setAttribute('role','button');graphic.setAttribute('aria-label',(element.id.startsWith('HB_')&&linkedProcess(element)?.name) || element.businessObject.name || links[0]?.title || 'Prozessschritt');
         graphic.onkeydown = event => {if (event.key === 'Enter' || event.key === ' ') {event.preventDefault();openElement(element);byId('flow-step-title').focus();}};
       }
-      if (links.length) {
+      if (links.length && !element.id.startsWith('HB_')) {
         const badge = document.createElement('span');badge.className = 'flow-link-badge';badge.textContent = BpmnTools.documentIds(element).length ? '▤'+(BpmnTools.documentIds(element).length>1?' '+BpmnTools.documentIds(element).length:'') : '↳';badge.setAttribute('aria-hidden','true');
         editor.get('overlays').add(element,'ims-link',{position:{bottom:16,right:20},html:badge});
       }

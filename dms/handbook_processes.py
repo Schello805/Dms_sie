@@ -91,7 +91,7 @@ def overview(nodes, include_other=True):
     bounds = {}
     def shape(key, title, box, parent=root, fill='#ffffff', node=None, expanded=False):
         identifier = 'HB_' + key
-        element = demo_diagrams.child(parent, 'bpmn:subProcess' if expanded else 'bpmn:callActivity' if node else 'bpmn:task',
+        element = demo_diagrams.child(parent, 'bpmn:subProcess' if expanded else 'bpmn:task',
                                       {'id': identifier, 'name': title})
         if node:
             demo_diagrams.child(element, 'bpmn:documentation', text='IMS-PROCESS-ID:' + str(node['id']))
