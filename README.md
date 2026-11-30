@@ -4,6 +4,18 @@ Lokales Dokumentenmanagement für das integrierte Managementsystem im Unternehme
 Planungsumfang: etwa 800 Benutzer, 30 Abteilungen und 1.000 Dokumente.
 Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
+## Release 0.18.0: Abgestimmte Demo-Übergaben
+
+Die 28 Unternehmens-Demoprozesse für Vending, RVM und Service besitzen passende
+Inputs und Outputs. Produktionsabläufe verbinden Planung, Einkauf, Fertigung und
+Endprüfung; verknüpfte Eingangs-/Ausgangsereignisse zeigen Übergaben über
+Unterprozessgrenzen. Der Output des Vorgängers passt zum Input des nächsten Prozesses.
+Neue Demos enthalten diese Angaben direkt. Für vorhandene Demos: als QMB unter
+Prozesse → Verwalten → Demo-Übergaben ergänzen. Die Aktion füllt leere freigegebene
+Angaben und aktualisiert unveränderte generierte Produktions-/Montagediagramme.
+Eigene Werte, Zeichnungen, Entwürfe, deaktivierte und reale Prozesse bleiben erhalten.
+Wiederholtes Ausführen erzeugt keine zusätzlichen Revisionen bereits aktueller Stände.
+
 ## Release 0.17.0: Input und Output neben dem Diagramm, direkter Drilldown
 
 In der Leseansicht stehen Input und vorgelagerte Prozesse links, Output und nachgelagerte

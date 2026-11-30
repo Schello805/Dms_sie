@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.http import Http404
 from django.shortcuts import redirect, render
-from . import processes, process_demo, demo_diagrams, company_processes, services as s
+from . import processes, process_demo, demo_diagrams, company_processes, demo_process_io, services as s
 from .form_ui import AppForm
 from .audit_text import OptionalReasonField
 from .policies import is_qmb, require_qmb
@@ -77,6 +77,10 @@ def demo(request):
             messages.success(request,'Unternehmensstruktur als Zeichenstand geöffnet. Vorhandene Lesefassung bleibt bis zur Veröffentlichung erhalten.')
             from django.urls import reverse
             return redirect(reverse('processes')+'?edit=1&structure=company')
+        elif request.POST.get('action')=='handoffs':
+            result=demo_process_io.update_existing(request.user)
+            messages.success(request,f"{result['updated']} Demo-Prozesse mit Input/Output ergänzt; {result['diagrams']} Demo-Abläufe verbunden. Bestehende Angaben und eigene Zeichnungen bleiben erhalten.")
+            return redirect('processes')
         elif request.POST.get('action')=='extend':
             count=process_demo.install(request.user,show=False)
             messages.success(request,f'{count} neue Industrie-Demoprozesse ergänzt. Vorhandene Inhalte und die Sichtbarkeit bleiben erhalten.')

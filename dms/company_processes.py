@@ -2,7 +2,7 @@
 import json
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from . import bpmn, demo_diagrams, process_map, processes, services as s
+from . import bpmn, demo_diagrams, process_map, processes, demo_process_io, services as s
 from .policies import require_qmb
 
 COMPANY='DEMO-SIE-COMPANY'
@@ -39,6 +39,7 @@ def ensure(user):
             identifier=item['id']
         else:
             data=dict(title=title,owner_id=actor,description='DEMO – Unternehmensstruktur nach der gewünschten Gliederung. Fachlich prüfen und Zuständigkeiten festlegen, bevor dieser Beispielprozess produktiv verwendet wird.',inputs='',outputs='',responsibilities='Vorläufig verantwortlich: anlegender QMB.',documents=[],references=[])
+            data.update(demo_process_io.fields(code))
             identifier=processes.save(user,None,parent,code,data,True,True,'Zusammenhängende Unternehmensstruktur ergänzt.')
             if parent is None:s.query('SELECT mark_demo_process(%s,%s)',[actor,identifier])
             existing[code]=dict(id=identifier,parent_id=parent,demo=True,active=True,live=data)
@@ -77,10 +78,10 @@ def ensure(user):
         children=[nodes[item[0]] for item in created if item[1]==identifier and item[0] in nodes]
         if identifier==support:
             xml=process_map.hierarchy(node,legacy)
-        elif identifier in (company,revenue) or code.endswith('-PRODUCTION'):
+        elif identifier in (company,revenue):
             xml=process_map.hierarchy(node,children)
         else:
-            xml=demo_diagrams.build(dict(id=identifier,code=code,title=title),[dict(id=child['id'],title=child['data']['title']) for child in children])
+            xml=demo_process_io.diagram(dict(id=identifier,code=code,title=title),[dict(id=child['id'],title=child['data']['title']) for child in children],existing)
         bpmn.save(user,identifier,xml,0,True,'Zusammenhängendes Beispielmodell; fachlich zu prüfen.')
     return company
 
