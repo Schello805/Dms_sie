@@ -319,6 +319,29 @@ class BpmnTests(TestCase):
         self.assertIn('Betrieb der Firma',loaded.context['config']['xml'])
         self.assertEqual(loaded.context['config']['expected'],model['edit_version'])
 
+    def test_subprocess_input_links_published_parent_without_diagram(self):
+        self.enable_runtime_role()
+        parent = self.root('PARENT-INPUT')
+        data = dict(title='Unterprozess', description='Beschreibung', owner_id=s.actor(self.author), inputs='Eigener Input')
+        child = processes.save(self.reviewer, None, parent, 'CHILD-INPUT', data, True, True, '')
+        info = self.client.get(f'/processes/{child}/step-info/').json()
+        self.assertEqual(info['parent']['id'], parent)
+        self.assertEqual(info['inputs'], 'Eigener Input')
+        self.assertEqual(info['previous'], [])
+        page = self.client.get(f'/processes/{child}/')
+        self.assertContains(page, 'Übergeordneter Prozess')
+        self.assertContains(page, info['parent']['url'])
+        self.assertIsNone(self.client.get(f'/processes/{parent}/step-info/').json()['parent'])
+        processes.save(self.reviewer, parent, None, 'PARENT-INPUT',
+                       dict(title='Privater Elternentwurf', description='Entwurf', owner_id=s.actor(self.author)), False, True, '')
+        self.assertEqual(self.client.get(f'/processes/{child}/step-info/').json()['parent']['title'], 'BPMN Prozess')
+        self.client.force_login(self.reviewer)
+        processes.save(self.reviewer, parent, None, 'PARENT-INPUT',
+                       dict(title='Verborgen', description='Beschreibung', owner_id=s.actor(self.author)), False, False, '')
+        self.assertIsNone(self.client.get(f'/processes/{child}/step-info/').json()['parent'])
+        self.client.logout()
+        self.assertEqual(self.client.get(f'/processes/{child}/step-info/').status_code, 404)
+
     def test_turtle_handoffs_use_published_diagrams_and_metadata(self):
         from . import process_turtle,demo_diagrams
         self.enable_runtime_role()

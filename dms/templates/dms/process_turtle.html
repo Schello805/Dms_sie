@@ -2,7 +2,7 @@
   <div class="turtle-cell turtle-people"><h3>Wer?</h3><p><strong>Verantwortlich:</strong> {{ turtle.owner }}</p><p>{{ turtle.responsibilities|default:'Weitere Rollen sind nicht hinterlegt.'|linebreaksbr }}</p></div>
   <div class="turtle-cell turtle-center"><h2>{{ turtle.title }}</h2><p>{{ current.code }} · {% if current.live %}Prozessversion {{ current.revision }}{% else %}Entwurf{% endif %}</p>{% if manager %}<a class="button secondary" href="{% url 'process_edit' current.id %}">Turtle-Angaben bearbeiten</a>{% endif %}</div>
   <div class="turtle-cell turtle-resources"><h3>Womit?</h3><p>{{ turtle.resources|default:'Ressourcen und Arbeitsmittel sind nicht hinterlegt.'|linebreaksbr }}</p></div>
-  <div class="turtle-cell turtle-input"><h3>Input <span aria-hidden="true">→</span></h3><p>{{ turtle.inputs|default:'Noch kein Input hinterlegt.'|linebreaksbr }}</p></div>
+  <div class="turtle-cell turtle-input">{% if turtle.parent %}<h3>Übergeordneter Prozess</h3><p><a href="{{ turtle.parent.url }}">↑ {{ turtle.parent.title }}</a></p>{% endif %}<h3>Input <span aria-hidden="true">→</span></h3><p>{{ turtle.inputs|default:'Noch kein Input hinterlegt.'|linebreaksbr }}</p></div>
   <div class="turtle-cell turtle-output"><h3><span aria-hidden="true">→</span> Output</h3><p>{{ turtle.outputs|default:'Noch kein Output hinterlegt.'|linebreaksbr }}</p></div>
   <div class="turtle-cell turtle-methods"><h3>Wie?</h3><p>{{ turtle.methods|default:'Methoden und Vorgaben sind nicht hinterlegt.'|linebreaksbr }}</p></div>
   <div class="turtle-cell turtle-criteria"><h3>Woran messen?</h3><p>{{ turtle.criteria|default:'Erfolgskriterien sind nicht hinterlegt.'|linebreaksbr }}</p></div>

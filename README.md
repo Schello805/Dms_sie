@@ -4,6 +4,14 @@ Lokales Dokumentenmanagement für das integrierte Managementsystem im Unternehme
 Planungsumfang: etwa 800 Benutzer, 30 Abteilungen und 1.000 Dokumente.
 Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
+## Release 0.18.2: Übergeordneten Prozess im Input anzeigen
+
+Unterprozesse zeigen im linken Input-Bereich ihren veröffentlichten übergeordneten
+Prozess als anklickbaren Rücksprung. Der Eintrag erscheint auch ohne BPMN-Verbindung
+oder eigenes Diagramm sowie in der Turtle und den Schrittdetails. Vorgelagerte
+Ablaufprozesse bleiben separat erkennbar. Entwürfe und ausgeblendete Prozesse werden
+nicht als öffentliche Verknüpfung angezeigt. Keine neue Datenmigration.
+
 ## Release 0.18.1: Wartbarkeit und schlankere Prozessabfragen
 
 Turtle-Übergaben ermitteln sichtbare Prozess-IDs mit einer gezielten Abfrage statt

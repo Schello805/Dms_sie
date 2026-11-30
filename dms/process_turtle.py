@@ -83,8 +83,9 @@ def _handoff_record(row):
     }
 
 
-def related(target):
-    visible = processes.visible_ids()
+def related(target, visible=None):
+    if visible is None:
+        visible = processes.visible_ids()
     if target not in visible:
         return [], []
 
@@ -117,12 +118,20 @@ def details(user, target, current=None):
 
     data = current['data']
     owner = s.query('SELECT display_name FROM users WHERE id=%s', [data['owner_id']])
-    previous, following = related(target)
+    visible = processes.visible_ids()
+    previous, following = related(target, visible)
+    parent = None
+    if current['parent_id'] in visible:
+        rows = s.query('SELECT id,code,live FROM ims_processes WHERE id=%s AND active AND live IS NOT NULL',
+                       [current['parent_id']])
+        if rows:
+            parent = _handoff_record(rows[0])
     return {
         'title': data['title'],
         'description': data.get('description', '')[:2000],
         'owner': owner[0]['display_name'] if owner else 'Nicht zugeordnet',
         'url': reverse('process_detail', args=[target]),
+        'parent': parent,
         'previous': previous,
         'following': following,
         **{field: data.get(field, '') for field in FIELDS},

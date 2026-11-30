@@ -195,6 +195,12 @@ with sync_playwright() as p:
    reader.screenshot(path=str(artifacts/(device+'-process-drilldown.png')),full_page=True)
    expect(reader.locator('#flow-handoff-input .flow-handoff-value')).to_contain_text('CI Input '+device+' Ebene 4')
    expect(reader.locator('#flow-handoff-output .flow-handoff-value')).to_contain_text('CI Output '+device+' Ebene 4')
+   parent_link=reader.locator('#flow-handoff-input').get_by_role('link',name='↑ '+titles[-2],exact=True)
+   expect(parent_link).to_be_visible()
+   parent_link.click()
+   expect(reader.get_by_role('heading',name=titles[-2],exact=True)).to_be_visible()
+   reader.go_back()
+   expect(reader.get_by_role('heading',name=titles[-1],exact=True)).to_be_visible()
    left=reader.locator('#flow-handoff-input').bounding_box();middle=reader.locator('#bpmn-canvas').bounding_box();right=reader.locator('#flow-handoff-output').bounding_box()
    assert left['x']+left['width']<=middle['x']+1 and right['x']>=middle['x']+middle['width']-1,'Input/output are not beside the diagram'
    reader.locator('#flow-handoffs-toggle').click()

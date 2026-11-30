@@ -225,6 +225,11 @@
         turtle.replaceChildren();
         const field=(label,value,container=turtle)=>{const heading=document.createElement('h3'),text=document.createElement('p');heading.textContent=label;text.textContent=value||'Nicht hinterlegt.';container.append(heading,text);};
         field('Input',info.inputs);field('Output',info.outputs);
+        if(info.parent){
+          const heading=document.createElement('h3'),link=document.createElement('a');
+          heading.textContent='Übergeordneter Prozess';link.textContent=info.parent.title;link.href=info.parent.url;
+          turtle.append(heading,link);
+        }
         for(const [label,items,key] of [['Output vorgelagerter Prozesse',info.previous,'outputs'],['Input nachgelagerter Prozesse',info.following,'inputs']]){
           if(!items?.length)continue;
           const group=document.createElement('section'),heading=document.createElement('h3');heading.textContent=label;group.append(heading);
