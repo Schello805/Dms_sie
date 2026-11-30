@@ -525,13 +525,14 @@ with sync_playwright() as p:
     qmb.touchscreen.tap(x,y);qmb.wait_for_timeout(90);qmb.touchscreen.tap(x,y)
    else:target.dblclick()
    expect(qmb).to_have_url(re.compile(r'/processes/\d+/\?edit=1$'))
-   expect(qmb.get_by_role('heading',name='Betrieb der Firma',exact=True)).to_be_visible()
+   expect(qmb.get_by_role('heading',name='Managementprozesse',exact=True)).to_be_visible()
    expect(qmb.locator('#flow-select')).to_be_enabled()
    qmb.go_back();expect(qmb.locator('#flow-select')).to_be_enabled()
    qmb.get_by_role('link',name='Lesefassung',exact=True).first.click()
-   expect(qmb.get_by_role('button',name='Betrieb der Firma',exact=True)).to_be_visible()
-   for title in ('Generieren von Umsatz','Verkauf von Vending-Automaten','Verkauf von RVM-Automaten','Service'):
+   expect(qmb.get_by_role('button',name='Managementprozesse',exact=True)).to_be_visible()
+   for title in ('Kernprozesse','Unterstützungsprozesse','Sales','Entwicklung','Betrieb','Service'):
     expect(qmb.get_by_role('button',name=title,exact=True)).to_be_visible()
+   assert qmb.locator('[data-element-id=HB_CORE] .djs-visual>rect').evaluate("node=>getComputedStyle(node).fill==='rgb(209, 233, 206)'"),'Core processes lost their handbook green'
    qmb.screenshot(path=str(artifacts/(device+'-company-overview.png')))
    reader.goto(base+'/processes/')
    service=reader.get_by_role('button',name='Service',exact=True)
@@ -542,7 +543,10 @@ with sync_playwright() as p:
    expect(reader.get_by_role('heading',name='Service',exact=True)).to_be_visible()
    reader.goto(base+'/processes/')
    reader.get_by_role('button',name='Gesamtansicht',exact=True).click()
-   for title in ('Verkauf von Vending-Automaten','Produktion · Vending-Automaten','Fertigung und Montage','Automaten montieren und konfigurieren'):
+   reader.locator('#flow-find').fill('Verkauf von Vending-Automaten')
+   reader.locator('#flow-find-results').get_by_role('link',name=re.compile('DEMO-SIE-VENDING · Verkauf')).click()
+   expect(reader.get_by_role('heading',name='Verkauf von Vending-Automaten',exact=True)).to_be_visible()
+   for title in ('Produktion · Vending-Automaten','Fertigung und Montage','Automaten montieren und konfigurieren'):
     reader.get_by_role('button',name=title,exact=True).click()
     reader.get_by_role('link',name='Unterprozess öffnen',exact=True).click()
     expect(reader.get_by_role('heading',name=title,exact=True)).to_be_visible()
@@ -558,6 +562,17 @@ with sync_playwright() as p:
    expect(reader.get_by_role('heading',name='Endprüfung und Produktionsfreigabe',exact=True)).to_be_visible()
    expect(reader.locator('#flow-handoff-input .flow-handoff-value')).to_have_text('Montierter und konfigurierter Vending-Automat')
    reader.screenshot(path=str(artifacts/(device+'-demo-linked-handoffs.png')))
+   reader.goto(base+'/processes/')
+   reader.get_by_role('button',name='Betrieb',exact=True).click()
+   reader.get_by_role('link',name='Unterprozess öffnen',exact=True).click()
+   expect(reader.get_by_role('heading',name='Betrieb',exact=True)).to_be_visible()
+   for title in ('Produktion (Herrieden, Oelsnitz)','Vending-Automaten produzieren','Vending-Automaten montieren'):
+    reader.get_by_role('button',name=title,exact=True).click()
+    reader.get_by_role('link',name='Unterprozess öffnen',exact=True).click()
+    expect(reader.get_by_role('heading',name=title,exact=True)).to_be_visible()
+   expect(reader.locator('#flow-handoff-input .flow-handoff-value')).to_have_text('Geprüfte Bauteile und Baugruppen')
+   expect(reader.locator('#flow-handoff-output .flow-handoff-value')).to_have_text('Montierte und konfigurierte Automaten')
+   reader.screenshot(path=str(artifacts/(device+'-handbook-production.png')))
    qmb.locator('#flow-find').fill('Automaten fertigen und prüfen')
    qmb.locator('#flow-find-results').get_by_role('link',name=re.compile('Automaten fertigen und prüfen')).click()
    expect(qmb.locator('#bpmn-status')).to_have_text('Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht')

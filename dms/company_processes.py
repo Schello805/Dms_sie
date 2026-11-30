@@ -10,6 +10,9 @@ BUSINESS_LINES=[('VENDING','Verkauf von Vending-Automaten'),('RVM','Verkauf von 
 
 
 def overview(nodes):
+    from . import handbook_processes
+    if handbook_processes.installed(nodes):
+        return handbook_processes.overview(nodes)
     by_code={node['code']:node for node in nodes if node['active']}
     company=by_code.get(COMPANY);revenue=by_code.get(REVENUE)
     if not company:

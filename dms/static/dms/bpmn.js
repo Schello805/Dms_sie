@@ -279,8 +279,11 @@
       const links = targets(element), graphic = registry.getGraphics(element);
       if (!graphic) continue;
       graphic.classList.toggle('ims-linked',links.length > 0);
+      graphic.classList.toggle('ims-handbook',element.id.startsWith('HB_'));
+      const group=linkedProcess(element)?.group;
+      for(const name of ['management','core','support'])graphic.classList.toggle('ims-group-'+name,group===name);
       if (!config.edit && element.type!=='bpmn:SequenceFlow') {
-        graphic.setAttribute('tabindex','0');graphic.setAttribute('role','button');graphic.setAttribute('aria-label',element.businessObject.name || links[0]?.title || 'Prozessschritt');
+        graphic.setAttribute('tabindex','0');graphic.setAttribute('role','button');graphic.setAttribute('aria-label',(element.id.startsWith('HB_')&&linkedProcess(element)?.name) || element.businessObject.name || links[0]?.title || 'Prozessschritt');
         graphic.onkeydown = event => {if (event.key === 'Enter' || event.key === ' ') {event.preventDefault();openElement(element);byId('flow-step-title').focus();}};
       }
       if (links.length) {

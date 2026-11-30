@@ -9,7 +9,7 @@ import hashlib
 import json
 from django.http import Http404
 from django.shortcuts import redirect, render
-from . import processes, process_demo, demo_diagrams, company_processes, demo_process_io, services as s
+from . import processes, process_demo, demo_diagrams, company_processes, demo_process_io, handbook_processes, services as s
 from .form_ui import AppForm
 from .audit_text import OptionalReasonField
 from .policies import is_qmb, require_qmb
@@ -18,6 +18,8 @@ from .policies import is_qmb, require_qmb
 class ProcessForm(AppForm):
     code=forms.CharField(label='Prozesskennung',max_length=80)
     title=forms.CharField(label='Bezeichnung',max_length=300)
+    process_group=forms.ChoiceField(label='Prozessgruppe',required=False,choices=[('', 'Vom übergeordneten Prozess übernehmen')]+list(processes.GROUPS.items()),help_text='Management, Kern oder Unterstützung – unabhängig von der Hierarchieebene.')
+    sites=forms.CharField(label='Standorte',required=False,max_length=500,help_text='Zum Beispiel Herrieden, Ilmenau oder Oelsnitz.')
     owner_id=forms.TypedChoiceField(label='Prozessverantwortlicher',coerce=int)
     description=forms.CharField(label='Beschreibung',widget=forms.Textarea,required=False,max_length=20000,help_text='Für die Veröffentlichung erforderlich.')
     inputs=forms.CharField(label='Input – Eingaben',required=False,max_length=5000,widget=forms.Textarea(attrs={'rows':3}))
@@ -76,11 +78,14 @@ def demo(request):
     try:
         if request.POST.get('action')=='install':
             process_demo.install(request.user)
-            company_processes.ensure(request.user)
+            handbook_processes.ensure(request.user)
+        elif request.POST.get('action')=='handbook':
+            _, count = handbook_processes.open_structure(request.user)
+            messages.success(request,f'{count} Handbuch-Demoprozesse ergänzt. Neue Landkarte als Zeichenstand geöffnet; nach Prüfung veröffentlichen. Vorhandene eigene Zeichnungen bleiben erhalten.')
+            return redirect(reverse('processes')+'?edit=1&structure=handbook')
         elif request.POST.get('action')=='company':
             company_processes.open_structure(request.user)
             messages.success(request,'Unternehmensstruktur als Zeichenstand geöffnet. Vorhandene Lesefassung bleibt bis zur Veröffentlichung erhalten.')
-            from django.urls import reverse
             return redirect(reverse('processes')+'?edit=1&structure=company')
         elif request.POST.get('action')=='handoffs':
             result=demo_process_io.update_existing(request.user)
@@ -108,7 +113,7 @@ TURTLE_SECTIONS = {
     'resources': ('Womit?', ('resources',)),
     'methods': ('Wie?', ('methods', 'documents')),
     'criteria': ('Woran messen?', ('criteria',)),
-    'process': ('Prozessbeschreibung', ('title', 'description')),
+    'process': ('Prozessbeschreibung', ('title', 'description', 'process_group', 'sites')),
 }
 
 

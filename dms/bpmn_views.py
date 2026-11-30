@@ -6,7 +6,7 @@ from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_safe
-from . import bpmn, processes, process_demo, process_map, services as s, bpmn_documents, company_processes, process_turtle, process_controls
+from . import bpmn, processes, process_demo, process_map, services as s, bpmn_documents, company_processes, process_turtle, process_controls, handbook_processes
 from .previews import MAX_TEXT_PREVIEW_BYTES, is_previewable
 from .policies import is_qmb, require_qmb
 
@@ -43,15 +43,18 @@ def diagram(request,target=None):
     xml=(model['draft_xml'] if edit else model['live_xml']) if model else None
     history=s.query('SELECT r.revision,r.published_at,u.display_name FROM process_bpmn_revisions r JOIN users u ON u.id=r.actor_id WHERE process_id IS NOT DISTINCT FROM %s ORDER BY revision DESC',[target]) if manager else []
     by_id={node['id']:node for node in nodes}
-    choices=[{'id':node['id'],'title':node['code']+' · '+node['data']['title'],'info_url':reverse('process_step_info',args=[node['id']]),'available':all(by_id[identifier]['active'] and by_id[identifier]['live'] is not None for identifier in node['path']),'level':node['label'],'description':node['data'].get('description','')[:1200],'url':reverse('process_detail',args=[node['id']])} for node in nodes if node['id']!=target]
+    choices=[{'id':node['id'],'title':node['code']+' · '+node['data']['title'],'name':node['data']['title'],'info_url':reverse('process_step_info',args=[node['id']]),'available':all(by_id[identifier]['active'] and by_id[identifier]['live'] is not None for identifier in node['path']),'level':node['label'],'group':node['process_group'],'description':node['data'].get('description','')[:1200],'url':reverse('process_detail',args=[node['id']])} for node in nodes if node['id']!=target]
     crumbs=[by_id[identifier] for identifier in current['path'] if identifier in by_id] if current else []
     search=request.GET.get('q','').strip()[:200] if not current else ''
     children=[node for node in nodes if node['parent_id']==target] if not search else [node for node in nodes if node['search_match']]
     if search:children=[node for node in processes.nodes(manager,None,search) if node['search_match']]
     demo_state=process_demo.state()
     structure=bool(edit and target is None and request.GET.get('structure')=='company' and demo_state['company'])
+    handbook_structure=bool(edit and target is None and request.GET.get('structure')=='handbook' and demo_state['handbook'])
     navigation=not xml and not edit
-    if structure or (not xml and target is None and not search and demo_state['company']):
+    if handbook_structure:
+        xml=handbook_processes.overview(nodes)
+    elif structure or (not xml and target is None and not search and demo_state['company']):
         xml=company_processes.overview(nodes)
     elif not xml and children:
         xml=process_map.hierarchy(current,children) if current else process_map.build(children,industrial=demo_state['industrial'])
@@ -65,7 +68,7 @@ def diagram(request,target=None):
     if current:
         linked_documents=s.query('''SELECT d.number,v.title,l.kind_slug,l.number_slug FROM documents d JOIN document_versions v ON v.id=current_release(d.id) JOIN document_links l ON l.document_id=d.id WHERE d.id=ANY(%s::bigint[]) AND ((NOT d.login_required) OR can_read_version(%s,v.id)) ORDER BY d.number''',[current['data'].get('documents',[]),uid])
         references=s.query('SELECT s.name,s.edition,r.reference,r.label FROM standard_references r JOIN standards s ON s.id=r.standard_id WHERE r.id=ANY(%s::bigint[]) ORDER BY s.name,r.reference',[current['data'].get('references',[])])
-    config={'showTurtle':request.GET.get('turtle')=='1' and bool(current),'initialDirty':structure,'xml':xml or (bpmn.EMPTY if edit else ''),'edit':edit,'expected':model['edit_version'] if model else 0,'processes':choices,'documents':document_choices,'url':reverse('process_bpmn',args=[target]) if target else request.path,'code':current['code'] if current else 'Prozesslandkarte','parent_url':reverse('process_detail',args=[current['parent_id']]) if current and current['parent_id'] else reverse('processes'),'navigation':navigation,'stateKey':str(target or 'map'),'documents_url':reverse('process_bpmn_documents',args=[target]) if edit and target else reverse('process_map_documents') if edit else None,'upload_url':reverse('create')+'?process_upload=1' if edit else None}
+    config={'showTurtle':request.GET.get('turtle')=='1' and bool(current),'initialDirty':structure or handbook_structure,'xml':xml or (bpmn.EMPTY if edit else ''),'edit':edit,'expected':model['edit_version'] if model else 0,'processes':choices,'documents':document_choices,'url':reverse('process_bpmn',args=[target]) if target else request.path,'code':current['code'] if current else 'Prozesslandkarte','parent_url':reverse('process_detail',args=[current['parent_id']]) if current and current['parent_id'] else reverse('processes'),'navigation':navigation,'stateKey':str(target or 'map'),'documents_url':reverse('process_bpmn_documents',args=[target]) if edit and target else reverse('process_map_documents') if edit else None,'upload_url':reverse('create')+'?process_upload=1' if edit else None}
     turtle = process_turtle.details(request.user, target, current) if current else None
     kpis = process_controls.turtle_summary(request.user, target, current['data']) if current else None
     return render(request,'dms/bpmn.html',{'kpis':kpis,'turtle':turtle,'owner':turtle['owner'] if turtle else None,'search':search,'demo_state':demo_state,'documents':linked_documents,'references':references,'crumbs':crumbs,'current':current,'manager':manager,'edit':edit,'config':config,'history':history,'has_draft':bool(model and model['draft_xml']!=model['live_xml']),'revision':model['revision'] if model else 0})

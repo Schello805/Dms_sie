@@ -74,3 +74,16 @@ zusammengehörige Sicherung wiederhergestellt, statt blind alten Code gegen neue
   Laufende Messwerte bleiben in `process_measurements` mit ihrer damaligen Definition.
 - `test_turtle_edit.py`: Bereichsbearbeitung, parallele Änderungen, Snapshot-Veröffentlichung,
   fehlende/veraltete Messwerte und Trennung öffentlicher Definitionen von internen Messwerten.
+
+## Handbuch-Landkarte ab 0.20.0
+
+- `handbook_processes.py`: separates optionales Demo-Rezept, Standorte und explizite
+  Beispielübergaben; drei erweiterte BPMN-Unterprozesse bilden die Prozessgruppen.
+- `processes.GROUPS` und `nodes()`: Prozessgruppe aus veröffentlichten Metadaten,
+  bei leerer Auswahl über die sichtbaren Vorfahren geerbt. Die Gruppierung ist kein Hierarchielevel.
+- `handbook_processes.open_structure()`: sichert eine bisher automatische Lesefassung,
+  erhält vorhandene Zeichnungen und öffnet das neue Modell als prüfbaren Editorstand.
+- `bioc`-DI-Farben bleiben im BPMN erhalten; die Oberfläche überschreibt die Farben
+  der Handbuch-Elemente nicht mit der allgemeinen Linkfarbe.
+- `test_handbook_processes.py`: Katalog, Gruppen, Standortangaben, Diagrammfarben,
+  idempotente Ergänzung, Entwürfe, eigene Zeichnungen, Berechtigungen und geerbte Gruppen.

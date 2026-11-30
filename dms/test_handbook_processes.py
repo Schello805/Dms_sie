@@ -1,0 +1,129 @@
+from xml.etree import ElementTree as ET
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.test import TestCase
+
+from . import bpmn, company_processes, handbook_processes as handbook, processes, process_demo, process_map, services as s, tests as fixtures
+
+
+class HandbookProcessTests(TestCase):
+    setUp = fixtures.WorkflowTests.setUp
+    enable_runtime_role = fixtures.WorkflowTests.enable_runtime_role
+
+    def set_demo_visible(self):
+        process_demo.toggle(self.reviewer, True)
+
+    def test_catalogue_groups_sites_layout_and_drilldown(self):
+        self.enable_runtime_role()
+        company, count = handbook.ensure(self.reviewer)
+        self.assertGreater(count, 45)
+        self.assertFalse(process_demo.state()['visible'])
+        self.set_demo_visible()
+        nodes = processes.nodes(False)
+        by_code = {node['code']: node for node in nodes}
+        for key, title, group in handbook.GROUPS:
+            node = by_code[handbook.PREFIX+key]
+            self.assertEqual(node['parent_id'], company)
+            self.assertEqual(node['group_label'], title)
+            self.assertEqual(node['process_group'], group)
+        operations = by_code[handbook.PREFIX+'OPERATIONS']
+        production = by_code[handbook.PREFIX+'OPERATIONS-PRODUCTION']
+        self.assertEqual(production['parent_id'], operations['id'])
+        self.assertEqual(production['process_group'], 'core')
+        current = next(node for node in processes.nodes(False, production['id']) if node['id'] == production['id'])
+        self.assertEqual(current['data']['sites'], 'Herrieden, Oelsnitz')
+        page = self.client.get('/processes/')
+        xml = page.context['config']['xml']
+        root = ET.fromstring(xml)
+        groups = root.findall('.//{'+bpmn.BPMN+'}subProcess')
+        self.assertEqual([item.get('name') for item in groups], ['Managementprozesse', 'Kernprozesse', 'Unterstützungsprozesse'])
+        shapes = {shape.get('bpmnElement'): shape for shape in root.findall('.//{'+bpmn.DI+'}BPMNShape')}
+        self.assertEqual(shapes['HB_CORE'].get('{'+handbook.BIOC+'}fill'), '#d1e9ce')
+        for _, title in handbook.MANAGEMENT + handbook.SUPPORT:
+            self.assertIn(title, xml)
+        self.assertIn('Lieferung', xml)
+        self.assertIn('Dienstleistung', xml)
+        for key in ('SALES', 'DEVELOPMENT', 'OPERATIONS', 'SERVICE'):
+            identifier = by_code[handbook.PREFIX+key]['id']
+            self.assertEqual(self.client.get(f'/processes/{identifier}/').status_code, 200)
+            self.assertIn(f'IMS-PROCESS-ID:{identifier}', xml)
+        self.assertIn('IMS-HANDBOOK-MAP', s.query('SELECT live_xml FROM process_bpmn WHERE process_id=%s', [company])[0]['live_xml'])
+        versions = s.query('SELECT process_id,edit_version FROM process_bpmn ORDER BY process_id')
+        self.assertEqual(handbook.ensure(self.reviewer), (company, 0))
+        projected = process_map.visible_xml(xml, set())
+        self.assertNotIn('Kunde', projected)
+        self.assertNotIn('Anfrage', projected)
+        self.assertNotIn('HB_CORE', projected)
+        from . import process_turtle
+        assembly = by_code[handbook.PREFIX+'OPERATIONS-PRODUCTION-VENDING-ASSEMBLY']
+        info = process_turtle.details(self.reader, assembly['id'])
+        self.assertEqual(info['previous'][0]['outputs'], info['inputs'])
+        self.assertEqual(info['following'][0]['inputs'], info['outputs'])
+        self.assertEqual(s.query('SELECT process_id,edit_version FROM process_bpmn ORDER BY process_id'), versions)
+        self.client.force_login(self.reviewer)
+        self.assertEqual(self.client.get(f'/processes/{production["id"]}/edit/').context['form']['sites'].value(), 'Herrieden, Oelsnitz')
+
+    def test_existing_drawings_custom_content_and_identifiers_are_preserved(self):
+        self.enable_runtime_role()
+        company = company_processes.ensure(self.reviewer)
+        company_model = s.query('SELECT * FROM process_bpmn WHERE process_id=%s', [company])[0]
+        bpmn.save(self.reviewer, company, bpmn.EMPTY, company_model['edit_version'], False)
+        before = s.query('SELECT * FROM process_bpmn WHERE process_id=%s', [company])[0]
+        handbook.ensure(self.reviewer)
+        self.assertEqual(s.query('SELECT * FROM process_bpmn WHERE process_id=%s', [company])[0], before)
+        self.set_demo_visible()
+        node = next(node for node in processes.nodes(True) if node['code'] == handbook.PREFIX+'IMS')
+        data = dict(next(item for item in processes.nodes(True, node['id']) if item['id'] == node['id'])['draft'])
+        data['title'] = 'Eigene IMS-Angaben'
+        processes.save(self.reviewer, node['id'], node['parent_id'], node['code'], data, False, True, '')
+        handbook.ensure(self.reviewer)
+        current = next(item for item in processes.nodes(True, node['id']) if item['id'] == node['id'])
+        self.assertEqual(current['draft']['title'], 'Eigene IMS-Angaben')
+
+    def test_preview_preserves_public_map_and_existing_draft_and_roles(self):
+        self.enable_runtime_role()
+        draft = bpmn.EMPTY.replace('name="Start"', 'name="Eigene Zeichnung"')
+        bpmn.save(self.reviewer, None, bpmn.EMPTY, 0, True)
+        bpmn.save(self.reviewer, None, draft, 1, False)
+        self.client.force_login(self.reviewer)
+        response = self.client.post('/processes/demo/', {'action': 'handbook'})
+        self.assertRedirects(response, '/processes/?edit=1&structure=handbook')
+        model = s.query('SELECT * FROM process_bpmn WHERE process_id IS NULL')[0]
+        self.assertEqual(model['live_xml'], bpmn.EMPTY)
+        self.assertEqual(model['draft_xml'], draft)
+        page = self.client.get(response.url)
+        self.assertTrue(page.context['config']['initialDirty'])
+        self.assertIn('IMS-HANDBOOK-MAP', page.context['config']['xml'])
+        for user in (self.reader, self.author, self.approver):
+            with self.assertRaises(PermissionDenied):
+                handbook.ensure(user)
+        process_demo.toggle(self.reviewer, False)
+        self.client.logout()
+        self.assertNotIn('Managementprozesse', self.client.get('/processes/').context['config']['xml'])
+
+    def test_group_inheritance_uses_released_metadata(self):
+        self.enable_runtime_role()
+        data = dict(title='Management', description='Beschreibung', owner_id=s.actor(self.author), process_group='management')
+        parent = processes.save(self.reviewer, None, None, 'GROUP', data, True, True, '')
+        child = processes.save(self.reviewer, None, parent, 'GROUP-CHILD', dict(data, title='Unterprozess', process_group=''), True, True, '')
+        self.assertEqual(next(node for node in processes.nodes(False) if node['id'] == child)['process_group'], 'management')
+        processes.save(self.reviewer, parent, None, 'GROUP', dict(data, process_group='support'), False, True, '')
+        self.assertEqual(next(node for node in processes.nodes(False) if node['id'] == child)['process_group'], 'management')
+        with self.assertRaises(ValidationError):
+            processes.save(self.reviewer, None, None, 'INVALID-GROUP', dict(data, process_group='bad'), True, True, '')
+
+    def test_unrelated_prefixed_process_and_deactivated_demo_are_preserved(self):
+        self.enable_runtime_role()
+        real = processes.save(self.reviewer, None, None, handbook.PREFIX+'OWN',
+                              dict(title='Eigener Prozess', description='Beschreibung', owner_id=s.actor(self.author)), True, True, '')
+        handbook.ensure(self.reviewer)
+        self.assertFalse(s.query('SELECT 1 FROM process_bpmn WHERE process_id=%s', [real]))
+        self.set_demo_visible()
+        node = next(node for node in processes.nodes(True) if node['code'] == handbook.PREFIX+'IT')
+        data = next(item for item in processes.nodes(True, node['id']) if item['id'] == node['id'])['draft']
+        processes.save(self.reviewer, node['id'], node['parent_id'], node['code'], data, False, False, '')
+        versions = s.query('SELECT process_id,edit_version FROM process_bpmn ORDER BY process_id')
+        with self.assertRaises(ValidationError):
+            handbook.ensure(self.reviewer)
+        self.assertFalse(s.query('SELECT active FROM ims_processes WHERE id=%s', [node['id']])[0]['active'])
+        self.assertEqual(s.query('SELECT process_id,edit_version FROM process_bpmn ORDER BY process_id'), versions)

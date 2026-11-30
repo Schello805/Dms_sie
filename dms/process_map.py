@@ -60,6 +60,14 @@ def visible_xml(content,visible_processes):
             text=doc.text or ''
             if text.startswith('IMS-PROCESS-ID:') and (not text[15:].isdigit() or len(text[15:])>19 or int(text[15:]) not in visible_processes):
                 removed.add(element.get('id'))
+    # Expanded groups own nested activities. Remove their DI elements as well.
+    for element in root.iter():
+        if element.get('id') in removed:
+            removed.update(child.get('id') for child in element.iter() if child.get('id'))
+    if root.get('targetNamespace') == 'https://ims.local/handbook' and 'HB_CORE' in removed:
+        removed.update(element.get('id') for element in root.iter()
+                       if element.get('id') in ('HB_CustomerInput', 'HB_CustomerOutput')
+                       or (element.get('id') or '').startswith('HB_Label_'))
     for element in root.iter():
         if element.tag in ('{'+bpmn.BPMN+'}sequenceFlow','{'+bpmn.BPMN+'}association','{'+bpmn.BPMN+'}messageFlow') and (element.get('sourceRef') in removed or element.get('targetRef') in removed):removed.add(element.get('id'))
     for parent in root.iter():

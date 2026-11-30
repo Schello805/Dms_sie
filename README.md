@@ -4,6 +4,24 @@ Lokales Dokumentenmanagement für das integrierte Managementsystem im Unternehme
 Planungsumfang: etwa 800 Benutzer, 30 Abteilungen und 1.000 Dokumente.
 Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
+## Release 0.20.0: Handbuch-Prozesslandkarte mit drei Prozessgruppen
+
+Die neuen Demo-Prozesse folgen der bereitgestellten Handbuchabbildung:
+Managementprozesse oben, grüne Kernprozesse mit Kunde links/rechts in der Mitte,
+Unterstützungsprozesse unten. Sales, Entwicklung, Betrieb und Service sind direkt
+anklickbar. Die genannten Management- und Unterstützungsthemen sowie sichtbare
+Standortangaben sind enthalten. Unter Betrieb führen Planung, Einkauf, Produktion
+und Logistik weiter zu Vending-/RVM-Fertigung und Montage.
+
+Prozessgruppe und Hierarchietiefe sind getrennt. QMBs wählen Management, Kern oder
+Unterstützung im Prozessformular; eine leere Auswahl übernimmt die übergeordnete Gruppe.
+Eine neue Installation der Demo enthält die Landkarte direkt. Für bestehende Daten:
+Prozesse → Verwalten → Handbuch-Prozesslandkarte übernehmen → prüfen → Veröffentlichen.
+Bestehende eigene Angaben und Zeichnungen werden erhalten. Ältere Demo-Prozesse bleiben
+über die Suche erreichbar; Demo ausblenden wirkt weiterhin auf sämtliche Demo-Daten.
+Die detaillierten Abläufe sind Beispiele und müssen fachlich bestätigt werden.
+Keine neue Datenmigration.
+
 ## Release 0.19.1: Große Turtle-Ansicht mit Schildkrötenmotiv
 
 Die Prozess-Turtle nutzt 96 % der Bildschirmbreite und 94 % der verfügbaren Höhe.
