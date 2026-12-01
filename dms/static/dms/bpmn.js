@@ -9,7 +9,20 @@
   };
   const names = {'Create StartEvent':'Startereignis erstellen','Create EndEvent':'Endereignis erstellen','Create Task':'Aufgabe erstellen','Create expanded SubProcess':'Unterprozess erstellen','Create ExclusiveGateway':'Gateway erstellen','Create Pool/Participant':'Pool erstellen','Activate the hand tool':'Verschieben','Activate the lasso tool':'Mehrfachauswahl','Activate the create/remove space tool':'Abstände ändern','Activate the global connect tool':'Verbindung erstellen','Remove':'Entfernen','Change type':'Typ ändern','Connect using Sequence/MessageFlow or Association':'Verbinden','Append Task':'Aufgabe anhängen','Append EndEvent':'Endereignis anhängen','Append Gateway':'Gateway anhängen','Append Intermediate/Boundary Event':'Zwischenereignis anhängen','Add TextAnnotation':'Notiz hinzufügen'};
   const translate = (text, values) => (names[text] || text).replace(/\{([^}]+)\}/g, (_, key) => values && key in values ? values[key] : '{' + key + '}');
-  const editor = new BpmnJS({container:'#bpmn-canvas',textRenderer:{defaultStyle:{fontFamily:'Arial, sans-serif',fontSize:(config.xml.includes('IMS-HANDBOOK-MAP')||config.xml.includes('IMS-SIMPLE-LANDSCAPE-V1'))?14:15},externalStyle:{fontSize:13}},bpmnRenderer:{defaultFillColor:'#f7fbfc',defaultStrokeColor:'#386c79',defaultLabelColor:'#173b49'},additionalModules:[{translate:['value',translate]}]});
+  const typography = xml => {
+    const root=new DOMParser().parseFromString(xml||'<definitions/>','application/xml').documentElement;
+    const native=(root.getAttribute('targetNamespace')||'').startsWith('https://ims.local/');
+    const landscape=/IMS-(HANDBOOK-MAP|SIMPLE-LANDSCAPE-V1)/.test(xml||'');
+    return {fontSize:native?(landscape?14:15):12,externalSize:native?13:11};
+  };
+  const initialTypography=typography(config.xml);
+  const editor = new BpmnJS({container:'#bpmn-canvas',textRenderer:{defaultStyle:{fontFamily:'Arial, sans-serif',fontSize:initialTypography.fontSize},externalStyle:{fontSize:initialTypography.externalSize}},bpmnRenderer:{defaultFillColor:'#f7fbfc',defaultStrokeColor:'#386c79',defaultLabelColor:'#173b49'},additionalModules:[{translate:['value',translate]}]});
+  const loadXML = async xml => {
+    const style=typography(xml),renderer=editor.get('textRenderer');
+    renderer.getDefaultStyle().fontSize=style.fontSize;
+    renderer.getExternalStyle().fontSize=style.externalSize;
+    return editor.importXML(xml);
+  };
   let ready = false, dirty = false, busy = false, generation = 0, selected = null;
   let viewMode='fit',applyingView=false;
   const buttons = ['bpmn-import-open','bpmn-save','bpmn-publish','bpmn-export','bpmn-svg','bpmn-fit','bpmn-zoom-in','bpmn-zoom-out','bpmn-actual','bpmn-check','bpmn-align','bpmn-size','bpmn-space','bpmn-vertical','bpmn-select-all'];
@@ -436,13 +449,13 @@
       if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('DTD und XML-Entitäten sind nicht erlaubt.');
       const old = (await editor.saveXML({format:true})).xml;
       try {
-        const result = await editor.importXML(xml);
+        const result = await loadXML(xml);
         if (result.warnings.length && !confirm('Import enthält ' + result.warnings.length + ' Hinweise. Nicht unterstützte Elemente/Erweiterungen können entfallen. Import trotzdem übernehmen?')) {
-          await editor.importXML(old); return;
+          await loadXML(old); return;
         }
         fit(); annotate(); markDirty(); status('BPMN importiert. Noch nicht gespeichert.' + (result.warnings.length ? ' Importhinweise: ' + result.warnings.map(w => w.message).join('; ') : ''));
       } catch (error) {
-        await editor.importXML(old);
+        await loadXML(old);
         throw new Error('Import fehlgeschlagen; bisheriges Diagramm wiederhergestellt. ' + error.message);
       }
     }));
@@ -476,7 +489,7 @@
   resizeWorkspace();
   run(async () => {
     if (!config.xml) {status('Noch keine Prozesse oder veröffentlichten Diagramme vorhanden.'); return;}
-    const result = await editor.importXML(config.xml);
+    const result = await loadXML(config.xml);
     ready = true; naturalView(); annotate(); dirty = !!config.initialDirty;saveState();restore();restoring=false;
     status(result.warnings.length ? 'Diagramm geladen mit Hinweisen: ' + result.warnings.map(w => w.message).join('; ') : config.edit ? 'Editor bereit. Änderungen werden nicht automatisch gespeichert.' : 'Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht');
     if(config.initialDirty){status('Unternehmensstruktur geladen. Noch nicht gespeichert oder veröffentlicht.');const url=new URL(location.href);url.searchParams.delete('structure');history.replaceState(null,'',url.pathname+url.search+url.hash);}

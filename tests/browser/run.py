@@ -401,6 +401,14 @@ with sync_playwright() as p:
    download=exported.value
    xml=Path(download.path()).read_text()
    assert 'CI BPMN Start '+device in xml and 'IMS-PROCESS-ID:' in xml and '<bpmn:sequenceFlow' in xml and 'IMS-DOCUMENT-ID:' in xml
+   # External XML must use standard BPMN typography, including live imports.
+   external_xml=re.sub(r'targetNamespace="[^"]*"','targetNamespace="https://example.test/external-bpmn"',xml,count=1)
+   with qmb.expect_file_chooser() as external_import:
+    qmb.get_by_role('button',name='BPMN importieren',exact=True).click()
+   external_import.value.set_files({'name':'external.bpmn','mimeType':'application/xml','buffer':external_xml.encode()})
+   expect(qmb.locator('#bpmn-status')).to_have_text('BPMN importiert. Noch nicht gespeichert.')
+   assert qmb.locator('.djs-shape[data-element-id^="Activity_"] .djs-label').first.evaluate("node=>getComputedStyle(node).fontSize==='12px'"),'External BPMN imported with oversized font'
+   qmb.once('dialog',lambda dialog:dialog.accept())
    with qmb.expect_file_chooser() as importing:
     qmb.get_by_role('button',name='BPMN importieren',exact=True).click()
    importing.value.set_files({'name':'roundtrip.bpmn','mimeType':'application/xml','buffer':xml.encode()})
