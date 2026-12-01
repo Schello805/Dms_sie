@@ -39,12 +39,19 @@ for _key,_role in [('MANAGEMENT','Geschäftsführung'),('CORE','Verantwortliche 
 
 def enrich(user, nodes, catalogue, prefix):
     """Fill demo placeholders once; never rewrite user drafts or existing KPI registers."""
+    active_owners={row['id'] for row in s.query('SELECT u.id FROM users u JOIN auth_user a ON a.id=u.auth_user_id WHERE u.active AND a.is_active')}
     existing_controls={row['process_id'] for row in s.query("SELECT DISTINCT process_id FROM process_controls WHERE kind='kpi'")}
     for node in sorted(nodes.values(),key=lambda item:item['level']):
         if node['id'] not in catalogue or not node['demo'] or not node['active'] or not node['live'] or node['draft'] != node['live']:
             continue
-        data=processes.decode_payload(node['live'])
-        if data.get('demo_turtle_seed'):
+        # An existing register may contain definitions still awaiting publication.
+        if node['id'] in existing_controls:
+            continue
+        current=s.query('SELECT * FROM ims_processes WHERE id=%s FOR UPDATE',[node['id']])[0]
+        if current['draft'] != current['live'] or not current['active'] or not current['live']:
+            continue
+        data=processes.decode_payload(current['live'])
+        if data.get('demo_turtle_seed') or data.get('owner_id') not in active_owners:
             continue
         suffix=node['code'].removeprefix(prefix)
         key=next((key for key in sorted(PROFILES,key=len,reverse=True) if suffix==key or suffix.startswith(key+'-')),None)

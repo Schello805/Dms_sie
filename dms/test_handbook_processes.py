@@ -154,6 +154,21 @@ class HandbookProcessTests(TestCase):
         self.assertEqual(s.query('SELECT * FROM ims_processes WHERE id=%s',[node['id']])[0],before)
         self.assertEqual(s.query('SELECT count(*) AS n FROM process_controls')[0]['n'],count)
 
+    def test_seed_does_not_publish_existing_unreviewed_kpi_definitions(self):
+        from unittest.mock import patch
+        from datetime import date
+        from . import process_controls
+        self.enable_runtime_role()
+        with patch('dms.demo_turtle_data.enrich'):
+            handbook.ensure(self.reviewer)
+        node=s.query('SELECT * FROM ims_processes WHERE code=%s',[handbook.PREFIX+'STRATEGY'])[0]
+        data=processes.decode_payload(node['live'])
+        kpi=dict(title='Eigene noch nicht veröffentlichte Definition',owner_id=data['owner_id'],description='Eigene Formel',source='Eigene Quelle',unit='%',direction='gte',target='90',interval_months=1,first_due=date.today().isoformat(),publish_in_turtle=True)
+        process_controls.save(self.reviewer,node['id'],None,'kpi',kpi,True,0,'Eigene Definition')
+        handbook.ensure(self.reviewer)
+        self.assertEqual(s.query('SELECT * FROM ims_processes WHERE id=%s',[node['id']])[0],node)
+        self.assertEqual(process_controls.turtle_summary(self.reader,node['id'],data)['items'],[])
+
     def test_existing_drawings_custom_content_and_identifiers_are_preserved(self):
         self.enable_runtime_role()
         company = company_processes.ensure(self.reviewer)
