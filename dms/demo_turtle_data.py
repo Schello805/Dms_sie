@@ -39,6 +39,7 @@ for _key,_role in [('MANAGEMENT','Geschäftsführung'),('CORE','Verantwortliche 
 
 def enrich(user, nodes, catalogue, prefix):
     """Fill demo placeholders once; never rewrite user drafts or existing KPI registers."""
+    s.query("SELECT pg_advisory_xact_lock(hashtext('ims-process-tree'))")
     active_owners={row['id'] for row in s.query('SELECT u.id FROM users u JOIN auth_user a ON a.id=u.auth_user_id WHERE u.active AND a.is_active')}
     existing_controls={row['process_id'] for row in s.query("SELECT DISTINCT process_id FROM process_controls WHERE kind='kpi'")}
     for node in sorted(nodes.values(),key=lambda item:item['level']):
@@ -47,11 +48,16 @@ def enrich(user, nodes, catalogue, prefix):
         # An existing register may contain definitions still awaiting publication.
         if node['id'] in existing_controls:
             continue
-        current=s.query('SELECT * FROM ims_processes WHERE id=%s FOR UPDATE',[node['id']])[0]
+        current=s.query('SELECT * FROM ims_processes WHERE id=%s',[node['id']])[0]
         if current['draft'] != current['live'] or not current['active'] or not current['live']:
             continue
         data=processes.decode_payload(current['live'])
         if data.get('demo_turtle_seed') or data.get('owner_id') not in active_owners:
+            continue
+        # The authorized save function holds the process row lock for this transaction.
+        # A concurrent KPI writer must finish before the register is checked again.
+        processes.save(user,node['id'],node['parent_id'],node['code'],data,False,True,'Demo-Ergänzung vorbereiten.')
+        if s.query("SELECT 1 FROM process_controls WHERE process_id=%s AND kind='kpi' LIMIT 1",[node['id']]):
             continue
         suffix=node['code'].removeprefix(prefix)
         key=next((key for key in sorted(PROFILES,key=len,reverse=True) if suffix==key or suffix.startswith(key+'-')),None)
