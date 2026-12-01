@@ -401,7 +401,9 @@ with sync_playwright() as p:
    download=exported.value
    xml=Path(download.path()).read_text()
    assert 'CI BPMN Start '+device in xml and 'IMS-PROCESS-ID:' in xml and '<bpmn:sequenceFlow' in xml and 'IMS-DOCUMENT-ID:' in xml
-   qmb.locator('#bpmn-import').set_input_files({'name':'roundtrip.bpmn','mimeType':'application/xml','buffer':xml.encode()})
+   with qmb.expect_file_chooser() as importing:
+    qmb.get_by_role('button',name='BPMN importieren',exact=True).click()
+   importing.value.set_files({'name':'roundtrip.bpmn','mimeType':'application/xml','buffer':xml.encode()})
    expect(qmb.locator('#bpmn-status')).to_have_text('BPMN importiert. Noch nicht gespeichert.')
    qmb.get_by_role('button',name='Veröffentlichen',exact=True).click()
    expect(qmb.locator('#bpmn-status')).to_have_text('Diagramm veröffentlicht.')

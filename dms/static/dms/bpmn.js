@@ -12,7 +12,7 @@
   const editor = new BpmnJS({container:'#bpmn-canvas',textRenderer:{defaultStyle:{fontFamily:'Arial, sans-serif',fontSize:(config.xml.includes('IMS-HANDBOOK-MAP')||config.xml.includes('IMS-SIMPLE-LANDSCAPE-V1'))?14:15},externalStyle:{fontSize:13}},bpmnRenderer:{defaultFillColor:'#f7fbfc',defaultStrokeColor:'#386c79',defaultLabelColor:'#173b49'},additionalModules:[{translate:['value',translate]}]});
   let ready = false, dirty = false, busy = false, generation = 0, selected = null;
   let viewMode='fit',applyingView=false;
-  const buttons = ['bpmn-save','bpmn-publish','bpmn-export','bpmn-svg','bpmn-fit','bpmn-zoom-in','bpmn-zoom-out','bpmn-actual','bpmn-check','bpmn-align','bpmn-size','bpmn-space','bpmn-vertical','bpmn-select-all'];
+  const buttons = ['bpmn-import-open','bpmn-save','bpmn-publish','bpmn-export','bpmn-svg','bpmn-fit','bpmn-zoom-in','bpmn-zoom-out','bpmn-actual','bpmn-check','bpmn-align','bpmn-size','bpmn-space','bpmn-vertical','bpmn-select-all'];
   const refresh = () => {buttons.forEach(id => {if (byId(id)) byId(id).disabled = !ready || busy;});byId('bpmn-canvas').dispatchEvent(new CustomEvent('bpmn-state',{detail:{ready,busy}}));};
   let published = !config.hasDraft;
   const saveState = () => {
@@ -426,6 +426,7 @@
       published=publish;saveState();
       status(result.message + (dirty ? ' Weitere lokale Änderungen sind noch nicht gespeichert.' : ''));
     }));
+    byId('bpmn-import-open').addEventListener('click',()=>byId('bpmn-import').click());
     byId('bpmn-import').addEventListener('change', event => run(async () => {
       const file = event.target.files[0]; event.target.value = '';
       if (!file) return;
