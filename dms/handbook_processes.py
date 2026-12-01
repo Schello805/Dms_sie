@@ -42,7 +42,20 @@ DETAILS = {
     'OPERATIONS-PRODUCTION-RVM': [('PARTS', 'Bauteile und Baugruppen fertigen'),
                                   ('ASSEMBLY', 'RVM-Automaten montieren'), ('INSPECTION', 'Endprüfung und Freigabe')],
 }
-SEQUENCES = {'OPERATIONS', 'CUSTOMER-SERVICE', 'SERVICE-CENTER',
+# Additional, deliberately shallow drilldown examples. Service is a separate core process.
+SIMPLE_CORE = [('SALES', 'Sales'), ('DEVELOPMENT', 'Entwicklung'), ('FERTIGUNG', 'Fertigung'), ('SERVICE', 'Service')]
+DETAILS.update({
+    'FERTIGUNG': [('RVM', 'Herstellung und Montage von RVM-Automaten'), ('VENDING', 'Herstellung und Montage von Vending-Automaten')],
+    'FERTIGUNG-RVM': [('PLANNING', 'RVM-Fertigung planen'), ('PARTS', 'RVM-Bauteile und Baugruppen herstellen'), ('ASSEMBLY', 'RVM-Automaten montieren'), ('INSPECTION', 'RVM-Automaten prüfen und freigeben')],
+    'FERTIGUNG-VENDING': [('PLANNING', 'Vending-Fertigung planen'), ('PARTS', 'Vending-Bauteile und Baugruppen herstellen'), ('ASSEMBLY', 'Vending-Automaten montieren'), ('INSPECTION', 'Vending-Automaten prüfen und freigeben')],
+    'IT': [('INFRA', 'IT-Infrastruktur betreiben und warten')],
+    'IT-INFRA': [('NETWORK', 'Netzwerk betreiben'), ('SERVERS', 'Server und Dienste betreiben'), ('WORKPLACES', 'Arbeitsplätze betreuen'), ('BACKUP', 'Datensicherung und Wiederherstellung sicherstellen')],
+    'IT-INFRA-NETWORK': [('MONITOR', 'Netzwerk überwachen'), ('MAINTAIN', 'Netzwerkkomponenten warten')],
+    'IT-INFRA-SERVERS': [('MONITOR', 'Server überwachen'), ('PATCH', 'Updates planen und installieren')],
+    'IT-INFRA-BACKUP': [('RUN', 'Datensicherung überwachen'), ('RESTORE', 'Wiederherstellung testen')],
+})
+
+SEQUENCES = {'FERTIGUNG-RVM', 'FERTIGUNG-VENDING', 'OPERATIONS', 'CUSTOMER-SERVICE', 'SERVICE-CENTER',
              'OPERATIONS-PRODUCTION-VENDING', 'OPERATIONS-PRODUCTION-RVM'}
 SITES = {'DEVELOPMENT': 'Herrieden, Ilmenau', 'DEVELOPMENT-PRODUCT': 'Herrieden, Ilmenau',
          'DEVELOPMENT-SOFTWARE': 'Herrieden, Ilmenau', 'OPERATIONS-PRODUCTION': 'Herrieden, Oelsnitz',
@@ -71,6 +84,14 @@ for _kind in ('VENDING', 'RVM'):
     HANDOFFS[_prefix+'-ASSEMBLY'] = ('Geprüfte Bauteile und Baugruppen', 'Montierte und konfigurierte Automaten')
     HANDOFFS[_prefix+'-INSPECTION'] = ('Montierte und konfigurierte Automaten', 'Geprüfte und freigegebene Automaten')
 
+for _kind, _label in (('RVM','RVM-Automaten'),('VENDING','Vending-Automaten')):
+    _prefix='FERTIGUNG-'+_kind
+    HANDOFFS[_prefix]=('Freigegebener Fertigungsauftrag','Geprüfte und freigegebene '+_label)
+    HANDOFFS[_prefix+'-PLANNING']=('Freigegebener Fertigungsauftrag','Abgestimmter Fertigungsplan')
+    HANDOFFS[_prefix+'-PARTS']=('Abgestimmter Fertigungsplan','Geprüfte Bauteile und Baugruppen')
+    HANDOFFS[_prefix+'-ASSEMBLY']=('Geprüfte Bauteile und Baugruppen','Montierte '+_label)
+    HANDOFFS[_prefix+'-INSPECTION']=('Montierte '+_label,'Geprüfte und freigegebene '+_label)
+
 BIOC = 'http://bpmn.io/schema/bpmn/biocolor/1.0'
 ET.register_namespace('bioc', BIOC)
 
@@ -91,7 +112,7 @@ def neutral_diagram(content):
     return ET.tostring(root, encoding='unicode', xml_declaration=True)
 
 
-def overview(nodes, include_other=True, unlinked=None):
+def legacy_overview(nodes, include_other=True, unlinked=None):
     """Native editable BPMN layout with neutral styling and three process groups."""
     by_code = {node['code']: node for node in nodes if node['active']}
     definitions = ET.Element('{' + bpmn.BPMN + '}definitions', {
@@ -200,6 +221,38 @@ def overview(nodes, include_other=True, unlinked=None):
     return ET.tostring(definitions, encoding='unicode', xml_declaration=True)
 
 
+def overview(nodes, include_other=True, unlinked=None):
+    """Three labelled bands of plain, independently editable BPMN tasks."""
+    by_code = {node['code']: node for node in nodes if node['active']}
+    definitions = ET.Element('{' + bpmn.BPMN + '}definitions', {'id':'Definitions_Simple', 'targetNamespace':'https://ims.local/handbook'})
+    root = demo_diagrams.child(definitions, 'bpmn:process', {'id':'Handbook', 'isExecutable':'false'})
+    demo_diagrams.child(root, 'bpmn:documentation', text='IMS-SIMPLE-LANDSCAPE-V1')
+    plane = demo_diagrams.child(demo_diagrams.child(definitions, 'bpmndi:BPMNDiagram', {'id':'Diagram_Simple'}), 'bpmndi:BPMNPlane', {'id':'Plane_Simple', 'bpmnElement':'Handbook'})
+    def box(identifier, title, x, y, width, height, node=None, parent=root, expanded=False):
+        item = demo_diagrams.child(parent, 'bpmn:subProcess' if expanded else 'bpmn:task', {'id':identifier, 'name':title})
+        if node and node['id'] != unlinked:
+            demo_diagrams.child(item, 'bpmn:documentation', text='IMS-PROCESS-ID:'+str(node['id']))
+        attrs={'id':'Shape_'+identifier, 'bpmnElement':identifier, '{'+BIOC+'}fill':'#ffffff', '{'+BIOC+'}stroke':'#454f54'}
+        if expanded: attrs['isExpanded']='true'
+        shape=demo_diagrams.child(plane, 'bpmndi:BPMNShape', attrs)
+        demo_diagrams.child(shape, 'dc:Bounds', dict(x=str(x),y=str(y),width=str(width),height=str(height)))
+        return item
+    for row,(key,title,_) in enumerate(GROUPS):
+        group=by_code.get(PREFIX+key)
+        if not group: continue
+        items={'MANAGEMENT':MANAGEMENT,'CORE':SIMPLE_CORE,'SUPPORT':SUPPORT}[key]
+        visible=[by_code[PREFIX+suffix] for suffix,_ in items if PREFIX+suffix in by_code]
+        y=20+row*260
+        parent=box('HB_'+key,title,20,y,1100,230,group,expanded=True)
+        for index,node in enumerate(visible):
+            suffix=node['code'].removeprefix(PREFIX)
+            box('HB_'+suffix,node['data']['title'],40+(index%5)*216,y+50+(index//5)*85,200,65,node,parent)
+    if include_other:
+        for index,node in enumerate(n for n in nodes if not n.get('demo') and n['parent_id'] is None):
+            box('HB_Other_'+str(node['id']),node['data']['title'],1160,20+index*100,220,75,node)
+    return ET.tostring(definitions,encoding='unicode',xml_declaration=True)
+
+
 @transaction.atomic
 def ensure(user):
     """Add a separately classified catalogue without reparenting or overwriting old data."""
@@ -235,6 +288,8 @@ def ensure(user):
         parent = add(company, key, title, group)
         for suffix, label in {'MANAGEMENT': MANAGEMENT, 'CORE': CORE, 'SUPPORT': SUPPORT}[key]:
             add(parent, suffix, label, group)
+    core=existing[PREFIX+'CORE']['id']
+    add(core, 'FERTIGUNG', 'Fertigung', 'core')
     for suffix, children in DETAILS.items():
         parent = existing[PREFIX+suffix]
         data = processes.decode_payload(parent['live'])
@@ -256,6 +311,25 @@ def ensure(user):
             xml = demo_diagrams.build(dict(title=node['data']['title'], code=node['code']),
                                       [dict(id=child['id'], title=child['data']['title']) for child in children])
         bpmn.save(user, node['id'], xml, 0, True, 'Handbuch-Demodiagramm angelegt; Details fachlich prüfen.')
+    # Refresh only byte-equivalent generated drawings. Preserve edited layouts/drafts.
+    for target in (None, company, existing[PREFIX+'CORE']['id'], existing[PREFIX+'IT']['id']):
+        model=models.get(target)
+        if not model or model['draft_xml'] != model['live_xml'] or not model['live_xml']:
+            continue
+        node=nodes.get(target)
+        children=[child for child in nodes.values() if child['parent_id']==target and child['active'] and child['live']]
+        if target == existing[PREFIX+'IT']['id']:
+            previous=demo_diagrams.build(dict(title=node['data']['title'],code=node['code']), [])
+            replacement=process_map.hierarchy(node,children)
+            candidates=[previous]
+        else:
+            subset=([node]+children) if target == existing[PREFIX+'CORE']['id'] else list(nodes.values())
+            unlinked=target if target == existing[PREFIX+'CORE']['id'] else None
+            candidates=[legacy_overview(subset,include_other=other,unlinked=unlinked) for other in (False,True)]
+            replacement=overview(subset,include_other=target is None,unlinked=unlinked)
+        normalized=neutral_diagram(model['live_xml'])
+        if any(normalized==neutral_diagram(candidate) for candidate in candidates):
+            bpmn.save(user,target,replacement,model['edit_version'],True,'Unveränderte Demo auf einfache Prozesshierarchie aktualisiert.')
     # Replace the old company diagram only if it is exactly the generated original.
     root = nodes[company]
     by_code = {node['code']: node for node in nodes.values()}

@@ -42,15 +42,19 @@ class HandbookProcessTests(TestCase):
         for suffix, title in handbook.MANAGEMENT + handbook.SUPPORT:
             self.assertIn(f'IMS-PROCESS-ID:{by_code[handbook.PREFIX+suffix]["id"]}', xml)
             self.assertEqual(by_code[handbook.PREFIX+suffix]['data']['title'], title)
-        self.assertIn('Liefer-\nung', xml)
-        self.assertIn('Dienst-\nleistung', xml)
-        self.assertIn('HB_Link_DirectSales', xml)
-        self.assertIn('HB_Link_Request_SERVICE', xml)
-        for key in ('SALES', 'DEVELOPMENT', 'OPERATIONS', 'SERVICE'):
+        self.assertNotIn('CustomerInput', xml)
+        self.assertNotIn('HB_Link_', xml)
+        for key in ('SALES', 'DEVELOPMENT', 'FERTIGUNG', 'SERVICE'):
             identifier = by_code[handbook.PREFIX+key]['id']
             self.assertEqual(self.client.get(f'/processes/{identifier}/').status_code, 200)
             self.assertIn(f'IMS-PROCESS-ID:{identifier}', xml)
-        self.assertIn('IMS-HANDBOOK-MAP', s.query('SELECT live_xml FROM process_bpmn WHERE process_id=%s', [company])[0]['live_xml'])
+        fertility=by_code[handbook.PREFIX+'FERTIGUNG']
+        children=[node for node in nodes if node['parent_id']==fertility['id']]
+        self.assertEqual({node['data']['title'] for node in children}, {'Herstellung und Montage von RVM-Automaten','Herstellung und Montage von Vending-Automaten'})
+        infrastructure=by_code[handbook.PREFIX+'IT-INFRA']
+        self.assertEqual(infrastructure['parent_id'],by_code[handbook.PREFIX+'IT']['id'])
+        self.assertEqual(len([node for node in nodes if node['parent_id']==infrastructure['id']]),4)
+        self.assertIn('IMS-SIMPLE-LANDSCAPE-V1', s.query('SELECT live_xml FROM process_bpmn WHERE process_id=%s', [company])[0]['live_xml'])
         versions = s.query('SELECT process_id,edit_version FROM process_bpmn ORDER BY process_id')
         self.assertEqual(handbook.ensure(self.reviewer), (company, 0))
         projected = process_map.visible_xml(xml, set())
@@ -102,6 +106,23 @@ class HandbookProcessTests(TestCase):
         self.assertNotIn('#d1e9ce', styled)
         self.assertEqual(handbook.neutral_diagram(bpmn.EMPTY), bpmn.EMPTY)
 
+    def test_sync_command_updates_only_generated_map_and_preserves_visibility(self):
+        from django.core.management import call_command
+        self.enable_runtime_role()
+        handbook.ensure(self.reviewer)
+        self.set_demo_visible()
+        legacy=handbook.legacy_overview(processes.nodes(False))
+        bpmn.save(self.reviewer,None,legacy,0,True)
+        process_demo.toggle(self.reviewer,False)
+        call_command('sync_demo_processes')
+        self.assertFalse(process_demo.state()['visible'])
+        model=s.query('SELECT * FROM process_bpmn WHERE process_id IS NULL')[0]
+        self.assertIn('IMS-SIMPLE-LANDSCAPE-V1',model['live_xml'])
+        bpmn.save(self.reviewer,None,bpmn.EMPTY,model['edit_version'],False)
+        before=s.query('SELECT * FROM process_bpmn WHERE process_id IS NULL')[0]
+        call_command('sync_demo_processes')
+        self.assertEqual(s.query('SELECT * FROM process_bpmn WHERE process_id IS NULL')[0],before)
+
     def test_existing_drawings_custom_content_and_identifiers_are_preserved(self):
         self.enable_runtime_role()
         company = company_processes.ensure(self.reviewer)
@@ -132,7 +153,7 @@ class HandbookProcessTests(TestCase):
         self.assertEqual(model['draft_xml'], draft)
         page = self.client.get(response.url)
         self.assertTrue(page.context['config']['initialDirty'])
-        self.assertIn('IMS-HANDBOOK-MAP', page.context['config']['xml'])
+        self.assertIn('IMS-SIMPLE-LANDSCAPE-V1', page.context['config']['xml'])
         for user in (self.reader, self.author, self.approver):
             with self.assertRaises(PermissionDenied):
                 handbook.ensure(user)

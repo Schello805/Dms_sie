@@ -99,7 +99,11 @@ def demo(request):
             count=demo_diagrams.ensure(request.user)
             messages.success(request,f'{count} fehlende Demo-Flussdiagramme ergänzt. Vorhandene Diagramme bleiben unverändert.')
             return redirect('processes')
-        else:process_demo.toggle(request.user,request.POST.get('action')=='show')
+        elif request.POST.get('action')=='show':
+            if process_demo.state()['handbook']:
+                handbook_processes.ensure(request.user)
+            process_demo.toggle(request.user,True)
+        else:process_demo.toggle(request.user,False)
     except ValidationError as error:
         messages.error(request,'Demo konnte nicht angelegt werden: '+ '; '.join(error.messages))
     else:messages.success(request,'Demo-Prozesse sind eingeblendet.' if process_demo.state()['visible'] else 'Demo-Prozesse sind für alle ausgeblendet. Die Daten bleiben erhalten.')

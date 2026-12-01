@@ -552,7 +552,7 @@ with sync_playwright() as p:
    qmb.go_back();expect(qmb.locator('#flow-select')).to_be_enabled()
    qmb.get_by_role('link',name='Lesefassung',exact=True).first.click()
    expect(qmb.get_by_role('button',name='Managementprozesse',exact=True)).to_be_visible()
-   for title in ('Kernprozesse','Unterstützungsprozesse','Sales','Entwicklung','Betrieb','Service'):
+   for title in ('Kernprozesse','Unterstützungsprozesse','Sales','Entwicklung','Fertigung','Service'):
     expect(qmb.get_by_role('button',name=title,exact=True)).to_be_visible()
    assert qmb.locator('[data-element-id=HB_CORE] .djs-visual>rect').evaluate("node=>getComputedStyle(node).fill==='rgb(255, 255, 255)'"),'Process landscape must use neutral white shapes'
    qmb.screenshot(path=str(artifacts/(device+'-company-overview.png')))
@@ -585,16 +585,22 @@ with sync_playwright() as p:
    expect(reader.locator('#flow-handoff-input .flow-handoff-value')).to_have_text('Montierter und konfigurierter Vending-Automat')
    reader.screenshot(path=str(artifacts/(device+'-demo-linked-handoffs.png')))
    reader.goto(base+'/processes/')
-   reader.get_by_role('button',name='Betrieb',exact=True).click()
+   reader.get_by_role('button',name='Fertigung',exact=True).click()
    reader.get_by_role('link',name='Unterprozess öffnen',exact=True).click()
-   expect(reader.get_by_role('heading',name='Betrieb',exact=True)).to_be_visible()
-   for title in ('Produktion (Herrieden, Oelsnitz)','Vending-Automaten produzieren','Vending-Automaten montieren'):
+   expect(reader.get_by_role('heading',name='Fertigung',exact=True)).to_be_visible()
+   for title in ('Herstellung und Montage von Vending-Automaten','Vending-Automaten montieren'):
     reader.get_by_role('button',name=title,exact=True).click()
     reader.get_by_role('link',name='Unterprozess öffnen',exact=True).click()
     expect(reader.get_by_role('heading',name=title,exact=True)).to_be_visible()
-   expect(reader.locator('#flow-handoff-input .flow-handoff-value')).to_have_text('Geprüfte Bauteile und Baugruppen')
-   expect(reader.locator('#flow-handoff-output .flow-handoff-value')).to_have_text('Montierte und konfigurierte Automaten')
    reader.screenshot(path=str(artifacts/(device+'-handbook-production.png')))
+   reader.goto(base+'/processes/')
+   for title in ('IT','IT-Infrastruktur betreiben und warten','Netzwerk betreiben'):
+    reader.get_by_role('button',name=title,exact=True).click()
+    reader.get_by_role('link',name='Unterprozess öffnen',exact=True).click()
+    expect(reader.get_by_role('heading',name=title,exact=True)).to_be_visible()
+   expect(reader.get_by_role('button',name='Netzwerk überwachen',exact=True)).to_be_visible()
+   expect(reader.get_by_role('button',name='Netzwerkkomponenten warten',exact=True)).to_be_visible()
+   reader.screenshot(path=str(artifacts/(device+'-it-infrastructure-drilldown.png')))
    qmb.locator('#flow-find').fill('Automaten fertigen und prüfen')
    qmb.locator('#flow-find-results').get_by_role('link',name=re.compile('Automaten fertigen und prüfen')).click()
    expect(qmb.locator('#bpmn-status')).to_have_text('Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht')

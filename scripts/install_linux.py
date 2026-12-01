@@ -386,6 +386,7 @@ def _install_locked(args):
             if not password_file.exists():
                 write_private(password_file, secrets.token_urlsafe(24) + '\n')
             manage(release, state, 'owner', 'bootstrap_admin', state['admin_user'], '--password-file', str(password_file))
+        manage(release, state, 'app', 'sync_demo_processes')
         manage(release, state, 'app', 'check')
         print('5/7 systemd und internen HTTP-Zugang konfigurieren', flush=True)
         container = subprocess.run(['systemd-detect-virt', '--container'], capture_output=True, text=True).stdout.strip() == 'lxc'
