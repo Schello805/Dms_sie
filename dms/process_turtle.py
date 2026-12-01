@@ -126,12 +126,15 @@ def details(user, target, current=None):
                        [current['parent_id']])
         if rows:
             parent = _handoff_record(rows[0])
+    from . import bpmn_documents
+    documents=bpmn_documents.choices(user,data.get('documents',[])) if data.get('documents') else []
     return {
         'title': data['title'],
         'description': data.get('description', '')[:2000],
         'owner': owner[0]['display_name'] if owner else 'Nicht zugeordnet',
         'url': reverse('process_detail', args=[target]),
         'parent': parent,
+        'documents': documents,
         'previous': previous,
         'following': following,
         **{field: data.get(field, '') for field in FIELDS},

@@ -319,6 +319,26 @@ class BpmnTests(TestCase):
         self.assertIn('Betrieb der Firma',loaded.context['config']['xml'])
         self.assertEqual(loaded.context['config']['expected'],model['edit_version'])
 
+    def test_step_document_section_and_authorized_process_documents(self):
+        self.enable_runtime_role()
+        process=self.root('PROCESS-DOCS')
+        document=s.get_version(self.author,self.vid)[1]['document_id']
+        data=dict(title='Prozess mit Arbeitsanweisung',description='Beschreibung',owner_id=s.actor(self.author),documents=[document])
+        processes.save(self.reviewer,process,None,'PROCESS-DOCS',data,True,True,'')
+        self.assertEqual(self.client.get(f'/processes/{process}/step-info/').json()['documents'],[])
+        fixtures.WorkflowTests.publish(self)
+        docs=self.client.get(f'/processes/{process}/step-info/').json()['documents']
+        self.assertEqual([item['id'] for item in docs],[document])
+        self.assertTrue(docs[0]['url'].startswith('/d/'))
+        page=self.client.get(f'/processes/{process}/bpmn/')
+        self.assertContains(page,'Dokumente / Arbeitsanweisungen')
+        self.assertFalse(page.context['config']['canEdit'])
+        self.client.force_login(self.reviewer)
+        self.assertTrue(self.client.get(f'/processes/{process}/bpmn/').context['config']['canEdit'])
+        s.query('SELECT set_document_active(%s,%s,false)',[s.actor(self.reviewer),document])
+        self.client.logout()
+        self.assertEqual(self.client.get(f'/processes/{process}/step-info/').json()['documents'],[])
+
     def test_subprocess_input_links_published_parent_without_diagram(self):
         self.enable_runtime_role()
         parent = self.root('PARENT-INPUT')

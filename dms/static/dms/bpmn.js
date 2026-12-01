@@ -225,12 +225,22 @@
     const ids=linkIds(element);
     const process=config.processes.find(item=>String(item.id)===ids.PROCESS);
     const documentTargets=(config.documents||[]).filter(item=>BpmnTools.documentIds(element).includes(String(item.id))&&item.available!==false);
-    const action=(title,item,callback) => {
-      const note=document.createElement('p');note.className='flow-target-title';note.textContent=item.title;actions.append(note);
+    const action=(title,item,callback,container=actions) => {
+      const note=document.createElement('p');note.className='flow-target-title';note.textContent=item.title;container.append(note);
       const button=document.createElement(callback?'button':'a');button.className='button';button.textContent=title;
       if(callback)button.addEventListener('click',callback);else {button.href=item.url;button.addEventListener('click',persist);}
-      actions.append(button);
+      container.append(button);
     };
+    const documents=byId('flow-step-document-list');
+    const renderDocuments=(inherited=[],loading=false)=>{
+      documents.replaceChildren();
+      const available=new Map(documentTargets.map(item=>[String(item.id),item]));
+      for(const item of inherited)if(item.available!==false)available.set(String(item.id),item);
+      for(const item of available.values())action(item.preview_url?'Dokument ansehen':'Dokument öffnen',item,item.preview_url?()=>preview(item):null,documents);
+      if(!available.size){const note=document.createElement('p');note.className='muted';note.textContent=loading?'Prozessdokumente werden geladen …':'Keine freigegebenen Dokumente oder Arbeitsanweisungen zugeordnet.';documents.append(note);}
+      if(config.canEdit){const link=document.createElement('a');link.className='button secondary';link.href=config.url+'?edit=1&element='+encodeURIComponent(element.id)+'&documents=1';link.textContent='Dokumente zuordnen';documents.append(link);}
+    };
+    renderDocuments([],!!process);
     if(process) {
       turtle.hidden=false;turtle.textContent='Input und Output werden geladen …';
       action('Unterprozess öffnen',process);
@@ -238,6 +248,7 @@
       fetch(process.info_url,{credentials:'same-origin',signal:detailsRequest.signal,cache:'no-store'}).then(response=>response.ok?response.json():null).then(info=>{
         if(readerSelected!==element.id)return;
         if(!info)throw new Error('Prozess nicht zugänglich.');
+        renderDocuments(info.documents||[]);
         if(!description.textContent)description.textContent=info.description||'';
         turtle.replaceChildren();
         const field=(label,value,container=turtle)=>{const heading=document.createElement('h3'),text=document.createElement('p');heading.textContent=label;text.textContent=value||'Nicht hinterlegt.';container.append(heading,text);};
@@ -254,9 +265,8 @@
           turtle.append(group);
         }
         const link=document.createElement('a');link.className='button secondary';link.href=info.url+'?turtle=1';link.textContent='Prozess-Turtle öffnen';turtle.append(link);
-      }).catch(error=>{if(readerSelected===element.id&&error.name!=='AbortError')turtle.textContent='Turtle-Angaben konnten nicht geladen werden.';});
+      }).catch(error=>{if(readerSelected===element.id&&error.name!=='AbortError'){turtle.textContent='Turtle-Angaben konnten nicht geladen werden.';renderDocuments();const note=document.createElement('p');note.textContent='Zusätzliche Prozessdokumente konnten nicht geladen werden.';documents.append(note);}});
     }
-    for(const documentTarget of documentTargets)action(documentTarget.preview_url?'Dokument ansehen':'Dokument öffnen',documentTarget,documentTarget.preview_url?()=>preview(documentTarget):null);
     if((ids.PROCESS&&!process)||(BpmnTools.documentIds(element).length>documentTargets.length)) {const text=document.createElement('p');text.textContent='Eine Verknüpfung ist derzeit nicht zugänglich.';actions.append(text);}
     if(!process&&!documentTargets.length&&!Object.keys(ids).length&&!description.textContent)description.textContent='Für diesen Schritt sind noch keine zusätzlichen Informationen hinterlegt.';
     const neighbours=byId('flow-neighbours');neighbours.replaceChildren();
@@ -469,6 +479,17 @@
     ready = true; naturalView(); annotate(); dirty = !!config.initialDirty;saveState();restore();restoring=false;
     status(result.warnings.length ? 'Diagramm geladen mit Hinweisen: ' + result.warnings.map(w => w.message).join('; ') : config.edit ? 'Editor bereit. Änderungen werden nicht automatisch gespeichert.' : 'Lesefassung · Schritte anklicken · Ziehen verschiebt die Ansicht');
     if(config.initialDirty){status('Unternehmensstruktur geladen. Noch nicht gespeichert oder veröffentlicht.');const url=new URL(location.href);url.searchParams.delete('structure');history.replaceState(null,'',url.pathname+url.search+url.hash);}
+    if(config.edit){
+      const params=new URLSearchParams(location.search),element=registry.get(params.get('element'));
+      if(element&&!element.waypoints&&element!==canvas.getRootElement()){
+        editor.get('selection').select(element);focusElement(element);
+        if(!document.querySelector('.bpmn-properties').classList.contains('is-open'))byId('flow-properties-toggle').click();
+        if(params.get('documents')==='1'){
+          const openPicker=event=>{if(!event.detail.ready||event.detail.busy)return;canvasElement.removeEventListener('bpmn-state',openPicker);if(!byId('flow-document-pick').disabled)byId('flow-document-pick').click();};
+          canvasElement.addEventListener('bpmn-state',openPicker);
+        }
+      }
+    }
     byId('bpmn-canvas').dispatchEvent(new CustomEvent('bpmn-ready'));
   });
 })();
