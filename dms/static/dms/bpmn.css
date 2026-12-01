@@ -150,11 +150,8 @@ body.flow-page{height:100dvh;min-height:0;overflow:hidden;display:flex;flex-dire
 
 .flow-info-dialog .turtle-cell>*{position:relative;z-index:2}
 
-/* Native BPMN DI colours in the handbook survive BPMN/SVG export. */
-.djs-shape.ims-linked.ims-group-core:not(.ims-handbook) .djs-visual>rect{fill:#d7edcf!important;stroke:#3e7845!important}
-.djs-shape.ims-linked.ims-group-management:not(.ims-handbook) .djs-visual>rect{fill:#f0f3ed!important;stroke:#63736a!important}
-.djs-shape.ims-linked.ims-group-support:not(.ims-handbook) .djs-visual>rect{fill:#f6f6ee!important;stroke:#77785f!important}
-.flow-group-key{display:inline-flex;align-items:center;gap:.3rem;margin-right:.7rem}.flow-group-key::before{content:"";width:.65rem;height:.65rem;border:1px solid #63736a;background:#f0f3ed}.flow-group-key.core::before{background:#a7d392;border-color:#3e7845}.flow-group-key.support::before{background:#f6f6ee;border-color:#77785f}
+/* Process groups use labels rather than category colours. Native BPMN stays editable. */
+.flow-group-key{display:inline-flex;align-items:center;margin-right:.7rem}
 
 /* Turtle anatomy: four equal leg panels; head/input left, tail/output right. */
 .flow-info-dialog .turtle-people,.flow-info-dialog .turtle-resources,.flow-info-dialog .turtle-methods,.flow-info-dialog .turtle-criteria{height:var(--turtle-leg-height);min-height:0;box-sizing:border-box;overflow:auto;overscroll-behavior:contain}

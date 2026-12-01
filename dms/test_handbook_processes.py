@@ -38,7 +38,7 @@ class HandbookProcessTests(TestCase):
         groups = root.findall('.//{'+bpmn.BPMN+'}subProcess')
         self.assertEqual([item.get('name') for item in groups], ['Managementprozesse', 'Kernprozesse', 'Unterstützungsprozesse'])
         shapes = {shape.get('bpmnElement'): shape for shape in root.findall('.//{'+bpmn.DI+'}BPMNShape')}
-        self.assertEqual(shapes['HB_CORE'].get('{'+handbook.BIOC+'}fill'), '#d1e9ce')
+        self.assertEqual(shapes['HB_CORE'].get('{'+handbook.BIOC+'}fill'), '#ffffff')
         for suffix, title in handbook.MANAGEMENT + handbook.SUPPORT:
             self.assertIn(f'IMS-PROCESS-ID:{by_code[handbook.PREFIX+suffix]["id"]}', xml)
             self.assertEqual(by_code[handbook.PREFIX+suffix]['data']['title'], title)
@@ -85,6 +85,22 @@ class HandbookProcessTests(TestCase):
         self.assertNotIn('HB_CORE', response.context['config']['xml'])
         process_demo.toggle(self.reviewer, True)
         self.assertIn('HB_CORE', self.client.get('/processes/').context['config']['xml'])
+
+    def test_neutral_style_preserves_legacy_geometry_and_links(self):
+        self.enable_runtime_role()
+        handbook.ensure(self.reviewer)
+        self.set_demo_visible()
+        xml = handbook.overview(processes.nodes(False))
+        legacy = xml.replace('#ffffff', '#d1e9ce')
+        styled = handbook.neutral_diagram(legacy)
+        before, after = ET.fromstring(legacy), ET.fromstring(styled)
+        for tree in (before, after):
+            for shape in tree.findall('.//{' + bpmn.DI + '}BPMNShape'):
+                shape.attrib.pop('{' + handbook.BIOC + '}fill', None)
+                shape.attrib.pop('{' + handbook.BIOC + '}stroke', None)
+        self.assertEqual(ET.tostring(before), ET.tostring(after))
+        self.assertNotIn('#d1e9ce', styled)
+        self.assertEqual(handbook.neutral_diagram(bpmn.EMPTY), bpmn.EMPTY)
 
     def test_existing_drawings_custom_content_and_identifiers_are_preserved(self):
         self.enable_runtime_role()

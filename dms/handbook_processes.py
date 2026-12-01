@@ -79,8 +79,20 @@ def installed(nodes):
     return any(node['code'] == PREFIX + 'CORE' and node.get('demo') for node in nodes)
 
 
+def neutral_diagram(content):
+    """Normalize legacy handbook colours without changing geometry or BPMN semantics."""
+    from defusedxml.ElementTree import fromstring
+    root = fromstring(content, forbid_dtd=True, forbid_entities=True, forbid_external=True)
+    if root.get('targetNamespace') != 'https://ims.local/handbook':
+        return content
+    for shape in root.findall('.//{' + bpmn.DI + '}BPMNShape'):
+        shape.set('{' + BIOC + '}fill', '#ffffff')
+        shape.set('{' + BIOC + '}stroke', '#454f54')
+    return ET.tostring(root, encoding='unicode', xml_declaration=True)
+
+
 def overview(nodes, include_other=True, unlinked=None):
-    """Handbook layout: governance above, green customer-facing core, support below."""
+    """Native editable BPMN layout with neutral styling and three process groups."""
     by_code = {node['code']: node for node in nodes if node['active']}
     definitions = ET.Element('{' + bpmn.BPMN + '}definitions', {
         'id': 'Definitions_Handbook', 'targetNamespace': 'https://ims.local/handbook'})
@@ -89,14 +101,14 @@ def overview(nodes, include_other=True, unlinked=None):
     plane = demo_diagrams.child(demo_diagrams.child(definitions, 'bpmndi:BPMNDiagram', {'id': 'Diagram_Handbook'}),
                                'bpmndi:BPMNPlane', {'id': 'Plane_Handbook', 'bpmnElement': 'Handbook'})
     bounds = {}
-    def shape(key, title, box, parent=root, fill='#ffffff', node=None, expanded=False):
+    def shape(key, title, box, parent=root, node=None, expanded=False):
         identifier = 'HB_' + key
         element = demo_diagrams.child(parent, 'bpmn:subProcess' if expanded else 'bpmn:task',
                                       {'id': identifier, 'name': title})
         if node and node['id'] != unlinked:
             demo_diagrams.child(element, 'bpmn:documentation', text='IMS-PROCESS-ID:' + str(node['id']))
         attrs = {'id': 'Shape_' + identifier, 'bpmnElement': identifier,
-                 '{' + BIOC + '}fill': fill, '{' + BIOC + '}stroke': '#32663b' if fill in ('#d1e9ce','#b1d76c','#8cc6a0','#e4f0d8','#75bc68') else '#63736a'}
+                 '{' + BIOC + '}fill': '#ffffff', '{' + BIOC + '}stroke': '#454f54'}
         if expanded:
             attrs['isExpanded'] = 'true'
         visual = demo_diagrams.child(plane, 'bpmndi:BPMNShape', attrs)
@@ -128,7 +140,7 @@ def overview(nodes, include_other=True, unlinked=None):
             continue
         box = {'MANAGEMENT': (100, 10, 900, 100), 'CORE': (100, 145, 900, 310),
                'SUPPORT': (100, 490, 900, 140)}[key]
-        container = shape(key, node['data']['title'], box, fill='#d1e9ce' if key == 'CORE' else '#f5f7f4', node=node, expanded=True)
+        container = shape(key, node['data']['title'], box, node=node, expanded=True)
         if key != 'CORE':
             items = MANAGEMENT if key == 'MANAGEMENT' else SUPPORT
             for index, (suffix, _) in enumerate(items):
@@ -153,10 +165,9 @@ def overview(nodes, include_other=True, unlinked=None):
             for suffix, _ in CORE:
                 item = by_code.get(PREFIX + suffix)
                 if item is not None:
-                    shape(suffix, item['data']['title'] + subtitles.get(suffix, ''), boxes[suffix], container,
-                          fill='#b1d76c' if suffix in ('SALES', 'CUSTOMER-SERVICE', 'SERVICE-CENTER') else '#8cc6a0' if suffix == 'DEVELOPMENT' else '#e4f0d8', node=item)
-    shape('CustomerInput', 'Kunde', (20, 166, 60, 270), fill='#75bc68')
-    shape('CustomerOutput', 'Kunde', (1020, 166, 60, 270), fill='#75bc68')
+                    shape(suffix, item['data']['title'] + subtitles.get(suffix, ''), boxes[suffix], container, node=item)
+    shape('CustomerInput', 'Kunde', (20, 166, 60, 270))
+    shape('CustomerOutput', 'Kunde', (1020, 166, 60, 270))
     if 'CORE' in bounds:
         for key, a, b in [('Govern', 'MANAGEMENT', 'CORE'), ('Enable', 'CORE', 'SUPPORT')]:
             if a in bounds and b in bounds:

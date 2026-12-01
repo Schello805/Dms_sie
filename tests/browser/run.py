@@ -554,7 +554,7 @@ with sync_playwright() as p:
    expect(qmb.get_by_role('button',name='Managementprozesse',exact=True)).to_be_visible()
    for title in ('Kernprozesse','Unterstützungsprozesse','Sales','Entwicklung','Betrieb','Service'):
     expect(qmb.get_by_role('button',name=title,exact=True)).to_be_visible()
-   assert qmb.locator('[data-element-id=HB_CORE] .djs-visual>rect').evaluate("node=>getComputedStyle(node).fill==='rgb(209, 233, 206)'"),'Core processes lost their handbook green'
+   assert qmb.locator('[data-element-id=HB_CORE] .djs-visual>rect').evaluate("node=>getComputedStyle(node).fill==='rgb(255, 255, 255)'"),'Process landscape must use neutral white shapes'
    qmb.screenshot(path=str(artifacts/(device+'-company-overview.png')))
    reader.goto(base+'/processes/')
    service=reader.get_by_role('button',name='Service',exact=True)

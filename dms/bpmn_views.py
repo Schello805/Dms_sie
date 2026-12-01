@@ -64,6 +64,8 @@ def diagram(request,target=None):
         # Render the catalogue without modifying either saved revision.
         if not search and demo_state['visible'] and demo_state['installed'] and not process_map.has_shapes(xml):
             xml=company_processes.overview(nodes) if demo_state['company'] else process_map.build(children,industrial=demo_state['industrial'])
+    if xml:
+        xml=handbook_processes.neutral_diagram(xml)
     document_ids=None if edit else set(re.findall(r'IMS-DOCUMENT-ID:(\d+)',xml or ''))
     document_ids=[int(identifier) for identifier in document_ids if len(identifier)<=19 and 0<int(identifier)<=9223372036854775807] if document_ids is not None else None
     uid=s.actor(request.user) if request.user.is_authenticated else None
