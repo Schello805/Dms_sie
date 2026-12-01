@@ -55,6 +55,23 @@ DETAILS.update({
     'IT-INFRA-BACKUP': [('RUN', 'Datensicherung überwachen'), ('RESTORE', 'Wiederherstellung testen')],
 })
 
+DETAILS.update({
+    'STRATEGY': [('CONTEXT','Unternehmensumfeld und Anforderungen bewerten'), ('GOALS','Strategische Ziele und Maßnahmen festlegen'), ('REVIEW','Zielerreichung und Strategie überprüfen')],
+    'RISK': [('IDENTIFY','Risiken und Chancen identifizieren'), ('ASSESS','Risiken und Chancen bewerten'), ('ACTION','Risikomaßnahmen verfolgen und bewerten')],
+    'HR-STRATEGIC': [('DEMAND','Personal- und Kompetenzbedarf planen'), ('QUALIFY','Qualifizierungsstrategie entwickeln'), ('SUCCESSION','Nachfolge und Vertretung planen')],
+    'FINANCE': [('BUDGET','Budget und Liquidität planen'), ('CONTROL','Finanzergebnisse und Abweichungen bewerten'), ('REPORT','Finanzberichte bereitstellen')],
+    'IMS': [('AUDIT','Interne Audits planen und durchführen'), ('REVIEW','Managementbewertung durchführen'), ('DOCUMENTS','Dokumentierte Informationen lenken')],
+    'MAINTENANCE': [('PLAN','Wartungen und Inspektionen planen'), ('EXECUTE','Wartungen durchführen und dokumentieren'), ('FAULT','Störungen beheben und Betriebsmittel übergeben')],
+    'COMPLAINTS': [('RECORD','Reklamationen erfassen und eingrenzen'), ('CAUSE','Ursachen analysieren und Maßnahmen umsetzen'), ('VERIFY','Wirksamkeit prüfen und Kunden informieren')],
+    'TEST-EQUIPMENT': [('REGISTER','Prüfmittel erfassen und Eignung festlegen'), ('CHECK','Prüfmittel kalibrieren und überwachen'), ('RELEASE','Prüfmittel freigeben oder sperren')],
+    'ACCOUNTING': [('DOCUMENTS','Belege prüfen und buchen'), ('RECONCILE','Konten und offene Posten abstimmen'), ('CLOSE','Periodenabschluss erstellen')],
+    'CUSTOMS': [('CLASSIFY','Waren- und Ursprungsdaten prüfen'), ('DECLARE','Zollanmeldung und Versandunterlagen erstellen'), ('ARCHIVE','Abfertigungsnachweise prüfen und ablegen')],
+    'HR-OPERATIVE': [('ONBOARD','Mitarbeitereintritt organisieren'), ('ADMIN','Personaländerungen und Qualifikationen verwalten'), ('OFFBOARD','Mitarbeiteraustritt abwickeln')],
+    'SUPPLIERS': [('SELECT','Lieferanten auswählen und freigeben'), ('EVALUATE','Lieferleistung bewerten'), ('DEVELOP','Lieferantenmaßnahmen abstimmen und verfolgen')],
+    'IMPROVEMENT': [('IDEAS','Verbesserungsideen aufnehmen und bewerten'), ('IMPLEMENT','Verbesserungsmaßnahmen erproben und umsetzen'), ('VERIFY','Verbesserungswirkung nachweisen')],
+    'PRODUCT-MANAGEMENT': [('MARKET','Markt- und Produktfeedback auswerten'), ('PORTFOLIO','Produktportfolio und Anforderungen priorisieren'), ('LIFECYCLE','Produktänderungen und Lebenszyklus steuern')],
+})
+
 SEQUENCES = {'FERTIGUNG-RVM', 'FERTIGUNG-VENDING', 'OPERATIONS', 'CUSTOMER-SERVICE', 'SERVICE-CENTER',
              'OPERATIONS-PRODUCTION-VENDING', 'OPERATIONS-PRODUCTION-RVM'}
 SITES = {'DEVELOPMENT': 'Herrieden, Ilmenau', 'DEVELOPMENT-PRODUCT': 'Herrieden, Ilmenau',
@@ -297,6 +314,8 @@ def ensure(user):
             add(parent['id'], suffix+'-'+key, title, data.get('process_group') or 'core')
     rows = s.query('SELECT * FROM ims_processes')
     nodes = {row['id']: {**row, 'data': processes.decode_payload(row['live'] or row['draft'])} for row in rows}
+    from .demo_turtle_data import enrich
+    enrich(user,nodes,catalogue,PREFIX)
     models = {row['process_id']: row for row in s.query('SELECT * FROM process_bpmn')}
     for node in nodes.values():
         if node['id'] not in catalogue or node['id'] in models or not node['active'] or not node['live']:
@@ -312,15 +331,16 @@ def ensure(user):
                                       [dict(id=child['id'], title=child['data']['title']) for child in children])
         bpmn.save(user, node['id'], xml, 0, True, 'Handbuch-Demodiagramm angelegt; Details fachlich prüfen.')
     # Refresh only byte-equivalent generated drawings. Preserve edited layouts/drafts.
-    for target in (None, company, existing[PREFIX+'CORE']['id'], existing[PREFIX+'IT']['id']):
+    for target in dict.fromkeys([None, company, existing[PREFIX+'CORE']['id'], *[existing[PREFIX+suffix]['id'] for suffix in DETAILS]]):
         model=models.get(target)
         if not model or model['draft_xml'] != model['live_xml'] or not model['live_xml']:
             continue
         node=nodes.get(target)
         children=[child for child in nodes.values() if child['parent_id']==target and child['active'] and child['live']]
-        if target == existing[PREFIX+'IT']['id']:
+        if target not in (None,company,existing[PREFIX+'CORE']['id']):
             previous=demo_diagrams.build(dict(title=node['data']['title'],code=node['code']), [])
-            replacement=process_map.hierarchy(node,children)
+            suffix=node['code'].removeprefix(PREFIX)
+            replacement=demo_diagrams.build(dict(title=node['data']['title'],code=node['code']),[dict(id=child['id'],title=child['data']['title']) for child in children]) if suffix in SEQUENCES else process_map.hierarchy(node,children)
             candidates=[previous]
         else:
             subset=([node]+children) if target == existing[PREFIX+'CORE']['id'] else list(nodes.values())

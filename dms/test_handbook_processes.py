@@ -123,6 +123,37 @@ class HandbookProcessTests(TestCase):
         call_command('sync_demo_processes')
         self.assertEqual(s.query('SELECT * FROM process_bpmn WHERE process_id IS NULL')[0],before)
 
+    def test_all_landscape_processes_have_children_turtle_and_published_example_kpi(self):
+        from . import process_controls
+        self.enable_runtime_role()
+        handbook.ensure(self.reviewer)
+        rows=s.query('SELECT * FROM ims_processes WHERE demo')
+        by_code={row['code']:row for row in rows}
+        for suffix,_ in handbook.MANAGEMENT+handbook.SIMPLE_CORE+handbook.SUPPORT:
+            parent=by_code[handbook.PREFIX+suffix]
+            self.assertTrue(any(row['parent_id']==parent['id'] for row in rows),suffix)
+            data=processes.decode_payload(parent['live'])
+            for field in ('inputs','outputs','responsibilities','resources','methods','criteria'):
+                self.assertTrue(data.get(field), (suffix,field))
+            summary=process_controls.turtle_summary(self.reader,parent['id'],data)
+            self.assertEqual(len(summary['items']),1,suffix)
+            self.assertIn('DEMO:',summary['items'][0]['data']['title'])
+        self.assertEqual(s.query('SELECT count(*) AS n FROM process_measurements')[0]['n'],0)
+
+    def test_turtle_seed_preserves_user_fields_and_is_not_reapplied(self):
+        self.enable_runtime_role()
+        handbook.ensure(self.reviewer)
+        node=s.query('SELECT * FROM ims_processes WHERE code=%s',[handbook.PREFIX+'STRATEGY'])[0]
+        data=processes.decode_payload(node['live'])
+        data['resources']='Eigene Arbeitsmittel'
+        data['methods']=''
+        processes.save(self.reviewer,node['id'],node['parent_id'],node['code'],data,True,True,'Eigene Bearbeitung')
+        before=s.query('SELECT * FROM ims_processes WHERE id=%s',[node['id']])[0]
+        count=s.query('SELECT count(*) AS n FROM process_controls')[0]['n']
+        handbook.ensure(self.reviewer)
+        self.assertEqual(s.query('SELECT * FROM ims_processes WHERE id=%s',[node['id']])[0],before)
+        self.assertEqual(s.query('SELECT count(*) AS n FROM process_controls')[0]['n'],count)
+
     def test_existing_drawings_custom_content_and_identifiers_are_preserved(self):
         self.enable_runtime_role()
         company = company_processes.ensure(self.reviewer)

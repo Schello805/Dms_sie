@@ -19,6 +19,13 @@ Demo-Prozesse lassen sich über Verwalten ein- und ausblenden. Bei Updates ergä
 werden keine Daten angelegt. Nur exakt unveränderte generierte Demo-Zeichnungen werden
 aktualisiert. Eigene Zeichnungen, Arbeitsstände und Inhalte bleiben erhalten.
 
+Alle Management-, Kern- und Unterstützungsprozesse der Demo besitzen mindestens eine
+erste Unterebene. Turtle-Beispiele ergänzen Input, Output, Zuständigkeiten, Arbeitsmittel,
+Methoden und Erfolgskriterien. Veröffentlichte Demo-Kennzahlendefinitionen enthalten
+Formel, Messrhythmus und ausdrücklich beispielhafte Zielwerte; echte Messwerte werden
+nicht angelegt. Ergänzungen erfolgen einmalig, bestehende eigene Kennzahlenregister
+und spätere Turtle-Bearbeitungen bleiben erhalten.
+
 ## Release 0.20.1: Turtle als anatomisch angeordnete Skizze
 
 Die Turtle verwendet eine monochrome Karikatur mit Kopf links beim Input und Schwanz
