@@ -447,7 +447,7 @@
       const element=event.element.labelTarget||event.element;
       // Opening the details may pan a right-hand box. Wait for a possible second
       // click before changing its screen position, so a double click stays on it.
-      if(linkedProcess(element))singleClickTimer=setTimeout(()=>openElement(element),350);
+      if(linkedProcess(element)){closeDetails();singleClickTimer=setTimeout(()=>openElement(element),350);}
       else openElement(element);
     });
     canvasElement.addEventListener('touchend',event=>{
