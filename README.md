@@ -4,6 +4,21 @@ Lokales Dokumentenmanagement für das integrierte Managementsystem im Unternehme
 Planungsumfang: etwa 800 Benutzer, 30 Abteilungen und 1.000 Dokumente.
 Die Anwendung verwendet Django 5.2 und PostgreSQL ab Version 16.
 
+## Aktueller Entwicklungsstand: einfache Demo-Prozesshierarchie
+
+Die Prozesslandkarte zeigt drei neutrale Bereiche: Management-, Kern- und
+Unterstützungsprozesse. Doppelklick auf einen Prozess öffnet die nächste Ebene.
+Fertigung enthält Herstellung und Montage von RVM-Automaten sowie von Vending-Automaten;
+darunter folgen Planung, Bauteilherstellung, Montage und Prüfung. Service bleibt ein
+separater Kernprozess. IT führt zu Betrieb und Wartung der IT-Infrastruktur mit Netzwerk,
+Servern, Arbeitsplätzen und Datensicherung sowie weiteren Unterprozessen.
+
+Die Landkarte und alle Teilprozesse sind im normalen BPMN-Editor bearbeitbar.
+Demo-Prozesse lassen sich über Verwalten ein- und ausblenden. Bei Updates ergänzt
+`sync_demo_processes` eine bereits vorhandene Handbuch-Demo; ohne bestehende Demo
+werden keine Daten angelegt. Nur exakt unveränderte generierte Demo-Zeichnungen werden
+aktualisiert. Eigene Zeichnungen, Arbeitsstände und Inhalte bleiben erhalten.
+
 ## Release 0.20.1: Turtle als anatomisch angeordnete Skizze
 
 Die Turtle verwendet eine monochrome Karikatur mit Kopf links beim Input und Schwanz
@@ -15,8 +30,7 @@ Deckkraft. Auf schmalen Handys werden die Felder zugunsten der Lesbarkeit untere
 angeordnet. Keine Datenmigration.
 
 Diese Version enthält auch die Handbuch-Prozesslandkarte mit Management-, Kern- und
-Unterstützungsprozessen. Für bestehende Demo-Daten: Prozesse → Verwalten →
-Handbuch-Prozesslandkarte übernehmen → prüfen → Veröffentlichen.
+Unterstützungsprozessen. Die aktuelle vereinfachte Bedienung ist oben beschrieben.
 
 ## Release 0.20.0: Handbuch-Prozesslandkarte mit drei Prozessgruppen
 
