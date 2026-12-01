@@ -66,6 +66,26 @@ class HandbookProcessTests(TestCase):
         self.client.force_login(self.reviewer)
         self.assertEqual(self.client.get(f'/processes/{production["id"]}/edit/').context['form']['sites'].value(), 'Herrieden, Oelsnitz')
 
+    def test_enabled_demo_survives_saved_empty_landscape(self):
+        self.enable_runtime_role()
+        handbook.ensure(self.reviewer)
+        self.set_demo_visible()
+        empty = ET.fromstring(bpmn.EMPTY)
+        plane = empty.find('.//{' + bpmn.DI + '}BPMNPlane')
+        for item in list(plane):
+            plane.remove(item)
+        empty_xml = ET.tostring(empty, encoding='unicode')
+        bpmn.save(self.reviewer, None, empty_xml, 0, True)
+        before = s.query('SELECT * FROM process_bpmn WHERE process_id IS NULL')[0]
+        response = self.client.get('/processes/')
+        self.assertIn('HB_CORE', response.context['config']['xml'])
+        self.assertEqual(s.query('SELECT * FROM process_bpmn WHERE process_id IS NULL')[0], before)
+        process_demo.toggle(self.reviewer, False)
+        response = self.client.get('/processes/')
+        self.assertNotIn('HB_CORE', response.context['config']['xml'])
+        process_demo.toggle(self.reviewer, True)
+        self.assertIn('HB_CORE', self.client.get('/processes/').context['config']['xml'])
+
     def test_existing_drawings_custom_content_and_identifiers_are_preserved(self):
         self.enable_runtime_role()
         company = company_processes.ensure(self.reviewer)

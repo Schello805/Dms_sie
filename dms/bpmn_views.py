@@ -60,6 +60,10 @@ def diagram(request,target=None):
         xml=process_map.hierarchy(current,children) if current else process_map.build(children,industrial=demo_state['industrial'])
     if target is None and xml and not edit:
         xml=process_map.visible_xml(xml,{node['id'] for node in nodes})
+        # A saved empty/fully filtered map must not mask enabled demo data.
+        # Render the catalogue without modifying either saved revision.
+        if not search and demo_state['visible'] and demo_state['installed'] and not process_map.has_shapes(xml):
+            xml=company_processes.overview(nodes) if demo_state['company'] else process_map.build(children,industrial=demo_state['industrial'])
     document_ids=None if edit else set(re.findall(r'IMS-DOCUMENT-ID:(\d+)',xml or ''))
     document_ids=[int(identifier) for identifier in document_ids if len(identifier)<=19 and 0<int(identifier)<=9223372036854775807] if document_ids is not None else None
     uid=s.actor(request.user) if request.user.is_authenticated else None

@@ -76,6 +76,13 @@ def visible_xml(content,visible_processes):
     return ET.tostring(root,encoding='unicode',xml_declaration=True)
 
 
+def has_shapes(content):
+    """Whether a projected diagram still contains visible BPMN shapes."""
+    from defusedxml.ElementTree import fromstring
+    root = fromstring(content, forbid_dtd=True, forbid_entities=True, forbid_external=True)
+    return root.find('.//{' + bpmn.DI + '}BPMNShape') is not None
+
+
 def hierarchy_diagram(nodes,edges,positions,unlinked=None):
     """Explicit structural links, distinct from a temporal sequence of business activities."""
     definitions=ET.Element('{'+bpmn.BPMN+'}definitions',{'id':'Definitions_Hierarchy','targetNamespace':'https://ims.local/hierarchy'})
